@@ -93,7 +93,8 @@ has to reach the main branch, or a plan could be used twice.
 A workflow added in a pull request can write the status `skywrights` with its own `GITHUB_TOKEN`, and GitHub shows it
 as "GitHub Actions" like the real one. A rule can't tell them apart. So either the agent's account can't push workflow
 files (see 3), or a judge in another repo decides: it runs `check --decide` with `SKYWRIGHTS_REPO`, `SKYWRIGHTS_PULL`
-and `SKYWRIGHTS_RESULT=check` and a GitHub App's token, and the rule requires the check `skywrights` from that App.
+and `SKYWRIGHTS_RESULT=check` and a GitHub App's token, and the rule requires the check `skywrights-judge` from that
+App. The other name keeps it apart from a status `skywrights` in the rule's list of checks.
 
 ## 5. Plan approval
 

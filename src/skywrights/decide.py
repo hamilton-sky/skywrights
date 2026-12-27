@@ -316,15 +316,19 @@ def _unreviewed(lines):
     return ", NOT REVIEWED" if any(line.startswith("- Review: **not done**") for line in lines) else ""
 
 
+JUDGE = "skywrights-judge"
+
+
 def publish(repo, pull, word, lines, report, call=github, result=None):
     """One status, or one check run, that a rule can require, and one comment that is replaced each time. A check run
-    comes from the App whose token the job has, so no workflow in the repo can write one in its name."""
+    comes from the App whose token the job has, so no workflow in the repo can write one in its name. Its name differs
+    from the status, so a rule's list of checks shows it apart from a status that a workflow wrote."""
     server, run = os.environ.get("GITHUB_SERVER_URL", "https://github.com"), os.environ.get("GITHUB_RUN_ID", "")
     said = (("report only: " if report and word else "") + (word or lines[0]) + _unreviewed(lines))[:140]
     where = f"{server}/{os.environ.get('GITHUB_REPOSITORY', repo)}/actions/runs/{run}"
     sha = pull["head"]["sha"]
     if (result or os.environ.get("SKYWRIGHTS_RESULT", "status")) == "check":
-        check = {"name": "skywrights", "head_sha": sha, "details_url": where}
+        check = {"name": JUDGE, "head_sha": sha, "details_url": where}
         check["output"] = {"title": said, "summary": review.hide("\n".join(lines))[:60000]}
         if word:
             check |= {"status": "completed", "conclusion": CONCLUSIONS["report" if report else word]}

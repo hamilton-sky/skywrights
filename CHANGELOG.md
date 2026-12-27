@@ -26,7 +26,7 @@ Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else change
 **A judge outside the repo**
 
 - `check --decide` can judge one pull request named by `SKYWRIGHTS_REPO` and `SKYWRIGHTS_PULL`, for a job that runs in
-  another repo. With `SKYWRIGHTS_RESULT=check` it writes a check run `skywrights` instead of a status: from an App
+  another repo. With `SKYWRIGHTS_RESULT=check` it writes a check run `skywrights-judge` instead of a status: from an App
   token, no workflow in the repo can write one in its name. A live test showed that a workflow in a pull request can
   write its own status `skywrights` as "GitHub Actions".
 - "Still running" is no longer listed under "To fix" when another workflow failed.

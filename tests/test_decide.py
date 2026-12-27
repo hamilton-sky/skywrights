@@ -615,7 +615,7 @@ def test_a_judge_writes_a_check_run_that_only_its_app_can_write(word, report, en
     path, check, _ = github.sent[0]
     assert path == "repos/me/it/check-runs" and not any("statuses" in sent for sent, _, _ in github.sent)
     assert (check["name"], check["head_sha"], check["status"], check["conclusion"]) == (
-        "skywrights",
+        "skywrights-judge",
         "abc",
         "completed",
         ended,
