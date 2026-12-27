@@ -1,3 +1,3 @@
 """Skywrights: a book for coding agents, and one small check on what they hand in."""
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
