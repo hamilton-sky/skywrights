@@ -16,6 +16,13 @@ Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else change
 - The comment has an evidence table of every needed workflow, also the ones that didn't start, with the reason and a link.
   The reviewer gets the same record as data, and is told that claims in the change aren't evidence.
 
+**The book**
+
+- `plan`: the "Done when" lines are the tests, designed before the code, with a limit and a failure halfway too.
+- `build`: write the tests from the "Done when" lines before the code, not by reading your code.
+- `review`: something under "Not included" that was built, or the way the plan rejected, is a major problem.
+- docs/github.md shows checks by risk as folders in `Test workflow:` plus `Protected:`.
+
 **Plan approval**
 
 - The yes to a plan is a code owner's approving review on its last commit. On a pull request with only plans, the check reads

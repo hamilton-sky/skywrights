@@ -56,6 +56,15 @@ in them. If it has its own `paths:` filter, that filter must cover at least thos
 started for the commit is "needs you", never a pass, and one still running is "waiting". Every needed workflow is in the
 comment's evidence table, also the ones that didn't start.
 
+Checks by risk are folders, not scores. One example:
+
+| Change | Needed | Line |
+|---|---|---|
+| only docs | `ci.yml` | always |
+| the screens | `ci.yml`, `e2e.yml` | `e2e.yml (web/)` |
+| the agent or its prompts | `ci.yml`, `gvt-gate.yml` | `gvt-gate.yml (agent/, prompts/)` |
+| sign-in | `ci.yml`, `security.yml`, and your yes | `security.yml (src/auth/)`, and `Protected: src/auth/` |
+
 A workflow that waits for an outside run, such as GVT, must end only after that run ended, and fail when its results are bad.
 A step that only starts the run and ends green would be a pass the check can't see through.
 

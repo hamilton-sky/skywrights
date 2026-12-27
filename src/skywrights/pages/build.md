@@ -23,7 +23,7 @@ Look in this order: this repo, the language, a package that's already installed.
 A new package needs the person's yes.
 
 ## One test for each "Done when" line {#test-first}
-Each new test must fail without your change, for the right reason. If they all fail at the same first step, break one behavior at a time and see which test notices.
+Write the tests from the "Done when" lines before the code, not by reading your code. Each new test must fail without your change, for the right reason. If they all fail at the same first step, break one behavior at a time and see which test notices.
 Run a new test that starts a browser or a server ten times. If it fails or hangs once, it isn't finished.
 A line that no test can check: do the steps by hand, and write down what you saw. If you can't do them, say that it's unchecked.
 
