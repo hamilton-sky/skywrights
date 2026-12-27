@@ -1,5 +1,10 @@
 # Changes
 
+## Not released yet
+
+- `Merge: agent` in `skywrights/commands.md` lets the job merge a pull request after a pass in block mode. Plans, drafts,
+  "fix it" and "needs you" never merge that way. `Merge: user`, the default, changes nothing. docs/github.md, "Who merges".
+
 ## 1.2.0
 
 Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else changes unless you use the new lines.

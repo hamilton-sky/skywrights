@@ -47,6 +47,13 @@ def mode(commands):
     return word == "report", "" if word in ("report", "block") else f"`Mode: {word}` isn't known. Use report or block"
 
 
+def merger(commands):
+    """(who merges after a pass, what is wrong with the line). `Merge: agent` lets the job merge a code change it
+    passed. It comes from the main branch, where skywrights/ is protected, so an agent can't turn it on for itself."""
+    word = (commands.get("Merge", "user").split() or ["user"])[0].lower()
+    return word, "" if word in ("user", "agent") else f"`Merge: {word}` isn't known. Use user or agent"
+
+
 def only_for(text, branch):
     """Does this workflow run only for pull requests into this branch? If not, the agent can open a second pull request
     from the same commit into a branch where the tests are easier, and that result would count here too."""
@@ -222,8 +229,9 @@ def decide(git, repo, pull, call=github, ask=review.ask):
     if not word:
         return "", said, report
     files = [name for name, _ in rules]
-    if wrong:
-        answer.needs.append(wrong)
+    for problem in (wrong, merger(commands)[1]):
+        if problem:
+            answer.needs.append(problem)
     texts, branch = [git.show(main, f".github/workflows/{name}") or "" for name in files], main.split("/", 3)[-1]
     if answer.free:
         plans = [path for kind, path in git.changes(git.base(main, sha), sha) if kind != "D"]
@@ -400,4 +408,23 @@ def _decide_one(folder, repo, pull):
         raise
     publish(repo, pull, word, lines, report)
     print("\n".join(["Skywrights: " + (word or "waiting"), *lines]))
+    if word == PASS and not report and merger(settings(git.show(git.main(), COMMANDS)))[0] == "agent":
+        merge(git, repo, pull)
     return 0
+
+
+def merge(git, repo, pull, call=github):
+    """`Merge: agent`: after a pass in block mode, merge the commit that passed. Never a plan, never a draft, and only
+    while that commit is still the head: GitHub refuses the merge if the head moved. A refused merge changes nothing."""
+    sha, main = pull["head"]["sha"], git.main()
+    plans = [path for _, path in git.changes(git.base(main, sha), sha) if path.startswith("skywrights/plans/")]
+    if plans or pull.get("draft"):
+        print("Not merged: " + ("it changes a plan, which only you merge" if plans else "it is a draft"))
+        return False
+    try:
+        call(f"repos/{repo}/pulls/{pull['number']}/merge", {"sha": sha, "merge_method": "merge"}, "PUT")
+    except Problem as problem:
+        print(f"Not merged: {problem}")
+        return False
+    print(f"Merged {sha}, because `Merge: agent` and it passed.")
+    return True

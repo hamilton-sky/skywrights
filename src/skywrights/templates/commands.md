@@ -8,6 +8,7 @@ Test file: <one test file, such as npx vitest run {file}>
 Protected: <folders and files that need your yes, such as migrations/, src/auth/>
 Reviewer: claude
 Mode: report
+Merge: user
 
 - **Test** runs all tests from the top of the repo.
 - **Test file** runs one test file. `{file}` stands for its name. Optional.
@@ -18,3 +19,5 @@ Mode: report
 - **Protected** files change only when an approved plan names them.
 - **Reviewer** is `claude` or `codex`, and a model after it if you like.
 - **Mode** is `report`, which blocks nothing, or `block`.
+- **Merge** is `user`: you merge. With `agent`, the job merges a code change after a pass in block mode. Plans, drafts,
+  "fix it" and "needs you" never merge that way.
