@@ -82,6 +82,20 @@ With last-push approval on, a pull request whose last push came from the owner's
 | **Turn it off (chosen)** | Mostly: code owner review plus dismissing stale approvals still needs the owner's yes on the final commit. Lost: an agent that pushes with the owner's token to an App's plan PR could then approve it with the same token. Skywrights no longer asks for it (`decide.GUARDS`). Agents must work with their own account or App | The owner's own PRs merge once the judge passes |
 | Owner on the bypass list | No: a bypass also skips `skywrights-judge` | - |
 
+## 3d. One whole task: plan, yes, build, judge (live)
+
+| Step | What happened | Evidence |
+|---|---|---|
+| Plan | AI Teammate wrote plan [PR 14](https://github.com/hamilton-sky/sky-router-agent/pull/14) (`--json` output) in 7 turns, $0.29. Judge: pass. Blocked until approved | run 52122780519 |
+| Yes | The owner said yes in the project chat. Claude submitted the approval on the plan's only commit and merged it. The design expects the owner to press it personally | review on `1a9efe6`, merge `a2e447e` |
+| First build | Stopped in AI Teammate's setup line, which Claude wrote: pip can't uninstall Debian's `typing_extensions` | run 52131916931 |
+| Fix | `.github/ai-teammate.yml` is protected, so the one-line fix needed a plan: AI Teammate wrote [PR 16](https://github.com/hamilton-sky/sky-router-agent/pull/16), the owner said yes, merged. The fix [PR 17](https://github.com/hamilton-sky/sky-router-agent/pull/17) got **needs you**: its plan promised runs that only the build after the merge can do. The rule allows no override, so the owner turned the ruleset off once, Claude merged PR 17, and the owner turned it on again (20:49-20:51Z, settings unchanged) | judge on `ecf3492`, ruleset `updated_at` |
+| Build | Billing stopped the first try (GitHub: "recent account payments have failed or your spending limit needs to be increased"). After the owner fixed it, AI Teammate got past setup and opened draft [PR 18](https://github.com/hamilton-sky/sky-router-agent/pull/18): 3 files, all in the plan, no old test line removed. CI and evals passed | run 52172295279 |
+| Judge | **pass**, the reviewer found nothing serious | check run on `04b2224` |
+| Checked by Claude | 12 tests pass locally. Done-when lines 1, 2, 4, 5 and 6 give exactly the outputs the plan names | local run |
+
+**Found on the way:** a plan PR opened from the owner's account can never merge, because the only code owner can't approve their own PR. Plans have to come from an agent's own App. A "needs you" can't be overridden by the owner except by turning the rule off.
+
 ## 4. The evidence tables against GitHub (live)
 
 For all 13 PRs, the commit in the comment equals the PR's head, and every run ID and result in the table equals GitHub's `actions/runs?head_sha=…&event=pull_request` answer. Where no run exists, the table says "didn't start for this commit". The raw answers are kept in the thread's project files.
