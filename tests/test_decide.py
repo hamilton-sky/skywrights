@@ -603,3 +603,46 @@ def test_a_not_needed_failure_is_good_to_know(project):
     text = "\n".join(lines)
     assert word == PASS and "gvt.yml failed, but it isn't needed for these files" in text
     assert "| `gvt.yml` | not needed: nothing in agent/ changed | failed |" in text
+
+
+@pytest.mark.parametrize(
+    ("word", "report", "ended"),
+    [(PASS, False, "success"), (FIX, False, "failure"), (NEEDS, False, "action_required"), (NEEDS, True, "neutral")],
+)
+def test_a_judge_writes_a_check_run_that_only_its_app_can_write(word, report, ended):
+    github = GitHub("abc")
+    publish("me/it", {"number": 5, "head": {"sha": "abc"}}, word, ["- Plan: none"], report, github, result="check")
+    path, check, _ = github.sent[0]
+    assert path == "repos/me/it/check-runs" and not any("statuses" in sent for sent, _, _ in github.sent)
+    assert (check["name"], check["head_sha"], check["status"], check["conclusion"]) == (
+        "skywrights",
+        "abc",
+        "completed",
+        ended,
+    )
+
+
+def test_a_judge_that_waits_leaves_the_check_running():
+    github = GitHub("abc")
+    publish("me/it", {"number": 5, "head": {"sha": "abc"}}, "", ["evals.yml is still running"], False, github, "check")
+    assert github.sent[0][1]["status"] == "in_progress" and "conclusion" not in github.sent[0][1]
+    assert len(github.sent) == 1
+
+
+def test_a_judge_looks_only_at_an_open_pull_request_into_main(monkeypatch):
+    answers = {
+        "repos/me/it/pulls/5": {"state": "closed", "base": {"ref": "main"}},
+        "repos/me/it": {"default_branch": "main"},
+    }
+    monkeypatch.setattr(job, "github", lambda path, *a: answers[path])
+    monkeypatch.setattr(job, "_decide_one", lambda *a: pytest.fail("a closed pull request was judged"))
+    assert job.judge(".", "me/it", "5") == 0
+
+
+def test_still_running_is_not_something_to_fix():
+    runs = runs_of(
+        "abc", "ci.yml", "gvt.yml", **{"ci.yml": {"conclusion": "failure"}, "gvt.yml": {"status": "in_progress"}}
+    )
+    word, said, _, rows = job.tests("me/it", "abc", RULES, GitHub("abc", runs=runs), ["agent/x.py"])
+    assert word == FIX and not any("still running" in line for line in said)
+    assert ("gvt.yml", "agent/x.py changed", "still running", rows[1][3]) == rows[1]

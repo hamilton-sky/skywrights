@@ -23,6 +23,14 @@ Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else change
 - `review`: something under "Not included" that was built, or the way the plan rejected, is a major problem.
 - docs/github.md shows checks by risk as folders in `Test workflow:` plus `Protected:`.
 
+**A judge outside the repo**
+
+- `check --decide` can judge one pull request named by `SKYWRIGHTS_REPO` and `SKYWRIGHTS_PULL`, for a job that runs in
+  another repo. With `SKYWRIGHTS_RESULT=check` it writes a check run `skywrights` instead of a status: from an App
+  token, no workflow in the repo can write one in its name. A live test showed that a workflow in a pull request can
+  write its own status `skywrights` as "GitHub Actions".
+- "Still running" is no longer listed under "To fix" when another workflow failed.
+
 **Plan approval**
 
 - The yes to a plan is a code owner's approving review on its last commit. On a pull request with only plans, the check reads

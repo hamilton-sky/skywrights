@@ -88,6 +88,13 @@ In a private repo, required checks need GitHub Pro or higher. Without it, the st
 Then also set, under **Settings, General, Pull Requests**, that a squash merge keeps the commit messages. The line `Plan: ...`
 has to reach the main branch, or a plan could be used twice.
 
+## A forged status, and the judge
+
+A workflow added in a pull request can write the status `skywrights` with its own `GITHUB_TOKEN`, and GitHub shows it
+as "GitHub Actions" like the real one. A rule can't tell them apart. So either the agent's account can't push workflow
+files (see 3), or a judge in another repo decides: it runs `check --decide` with `SKYWRIGHTS_REPO`, `SKYWRIGHTS_PULL`
+and `SKYWRIGHTS_RESULT=check` and a GitHub App's token, and the rule requires the check `skywrights` from that App.
+
 ## 5. Plan approval
 
 The yes to a plan is a code owner's approving review on the plan's last commit. GitHub enforces that, not Skywrights:

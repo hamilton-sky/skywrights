@@ -128,7 +128,7 @@ def tests(repo, sha, rules, call=github, changed=()):
     if waiting and not failed:
         return "", waiting + unsure, None, rows
     if unsure or failed:
-        return (NEEDS if unsure else FIX), unsure + failed + waiting, None, rows
+        return (NEEDS if unsure else FIX), unsure + failed, None, rows
     flags = None
     for run in done:
         for job in pages(call, f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest", "jobs"):
@@ -307,22 +307,36 @@ def _lines(answer, found=(), asked=()):
     return lines + (["", CHANGE_PLAN] if any("plan" in need for need in answer.needs) else [])
 
 
+# A required check passes on success and neutral. Report mode blocks nothing.
+CONCLUSIONS = {PASS: "success", FIX: "failure", NEEDS: "action_required", "report": "neutral"}
+
+
 def _unreviewed(lines):
     """Said on the status too, because nobody reads a comment when the status is green."""
     return ", NOT REVIEWED" if any(line.startswith("- Review: **not done**") for line in lines) else ""
 
 
-def publish(repo, pull, word, lines, report, call=github):
-    """One status that a rule can require, and one comment that is replaced each time."""
+def publish(repo, pull, word, lines, report, call=github, result=None):
+    """One status, or one check run, that a rule can require, and one comment that is replaced each time. A check run
+    comes from the App whose token the job has, so no workflow in the repo can write one in its name."""
     server, run = os.environ.get("GITHUB_SERVER_URL", "https://github.com"), os.environ.get("GITHUB_RUN_ID", "")
-    status = {
-        "state": "pending" if not word else "success" if report or word == PASS else "failure",
-        "context": "skywrights",
-        "description": (("report only: " if report and word else "") + (word or lines[0]) + _unreviewed(lines))[:140],
-        "target_url": f"{server}/{repo}/actions/runs/{run}",
-    }
+    said = (("report only: " if report and word else "") + (word or lines[0]) + _unreviewed(lines))[:140]
+    where = f"{server}/{os.environ.get('GITHUB_REPOSITORY', repo)}/actions/runs/{run}"
     sha = pull["head"]["sha"]
-    call(f"repos/{repo}/statuses/{sha}", status)
+    if (result or os.environ.get("SKYWRIGHTS_RESULT", "status")) == "check":
+        check = {"name": "skywrights", "head_sha": sha, "details_url": where}
+        check["output"] = {"title": said, "summary": review.hide("\n".join(lines))[:60000]}
+        if word:
+            check |= {"status": "completed", "conclusion": CONCLUSIONS["report" if report else word]}
+        else:
+            check["status"] = "in_progress"
+        call(f"repos/{repo}/check-runs", check)
+    else:
+        state = "pending" if not word else "success" if report or word == PASS else "failure"
+        call(
+            f"repos/{repo}/statuses/{sha}",
+            {"state": state, "context": "skywrights", "description": said, "target_url": where},
+        )
     if not word:
         return
     # The comment belongs to the pull request, not to one commit. An answer about a commit that is no longer its head
@@ -345,6 +359,8 @@ def publish(repo, pull, word, lines, report, call=github):
 
 def main(folder="."):
     """Reads the event GitHub started this job with. Exit code 0 means the job did its work, whatever the answer was."""
+    if os.environ.get("SKYWRIGHTS_PULL"):
+        return judge(folder, os.environ["SKYWRIGHTS_REPO"], os.environ["SKYWRIGHTS_PULL"])
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
         event = json.load(file)
     run, repo = event["workflow_run"], event["repository"]["full_name"]
@@ -352,6 +368,20 @@ def main(folder="."):
     asked = {"state": "open", "base": event["repository"]["default_branch"], "head": f"{owner}:{run['head_branch']}"}
     pulls = github(f"repos/{repo}/pulls?{urlencode(asked)}")
     pull = next((p for p in pulls if p["head"]["sha"] == run["head_sha"]), None)
+    return _decide_one(folder, repo, pull)
+
+
+def judge(folder, repo, number):
+    """For a judge outside the repo: one pull request, named by its number. Only one into the main branch counts."""
+    pull = github(f"repos/{repo}/pulls/{int(number)}")
+    main = github(f"repos/{repo}")["default_branch"]
+    if pull["state"] != "open" or pull["base"]["ref"] != main:
+        print(f"Pull request {number} isn't open against {main}. Nothing to do.")
+        return 0
+    return _decide_one(folder, repo, pull)
+
+
+def _decide_one(folder, repo, pull):
     if not pull:
         print("No open pull request to the main branch has this commit. Nothing to do.")
         return 0
