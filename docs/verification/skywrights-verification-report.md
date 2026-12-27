@@ -63,6 +63,25 @@ The judge ([ai-teammate PR 33](https://github.com/hamilton-sky/ai-teammate/pull/
 
 The judge skipped a head it had already answered ("already judged"). The reviewer twice ignored the PR body's "Expected: pass" and said so as a minor point. Each answer's text and the run logs are in the thread's project files.
 
+## 3c. The ruleset (live)
+
+The live rule for main (ruleset 30633067, read with `rules/branches/main` at 14:51Z): pull request required, code owner review, stale approvals dismissed, approval of the last push, 0 approvals, `skywrights-judge` required from App 6417557 (sky-judge), force pushes and deletion blocked, nobody may bypass.
+
+- The first version asked for `skywrights` from GitHub Actions (15368), the source a workflow in a pull request can write. GitHub's list of checks offered only that one, because the App's check run had the same name as the status. **Fix:** the judge's check run is now named `skywrights-judge` (`294886b`).
+- Before last-push approval was on, the judge said "needs you" on plan PR 14 and named that setting. After it was on, the judge said pass **[live]**.
+- PR 12 (fake status): blocked. Its `skywrights-judge` is `action_required`. Its own `skywrights` status still says success, and the rule no longer asks for it.
+- PR 1 (judge: pass, no plan files, 0 reviews): blocked as well. GitHub's REST answer doesn't name the rule. The only rule left is last-push approval: the last push is by the repo owner's account, and nobody else can approve it. **[live]** for "blocked", the reason is inferred.
+
+### Open decision: the owner's own pull requests
+
+With last-push approval on, a pull request whose last push came from the owner's account can't merge, because the owner is the only person who could approve it. AI Teammate's pull requests are pushed by its App, so the owner can approve them.
+
+| Choice | Plans still protected? | Cost |
+|---|---|---|
+| Keep it on (recommended) | Yes: a code owner approves the final head, and nobody can approve their own last push | Code from the owner's account goes through AI Teammate or a second person |
+| Turn it off | Mostly: code owner review plus dismissing stale approvals still needs the owner's yes on the final commit. Lost: an agent that pushes with the owner's token to an App's plan PR could then approve it with the same token. Skywrights' plan check reports the missing setting ("needs you" in block mode) | The owner's own PRs merge once the judge passes |
+| Owner on the bypass list | No: a bypass also skips `skywrights-judge` | - |
+
 ## 4. The evidence tables against GitHub (live)
 
 For all 13 PRs, the commit in the comment equals the PR's head, and every run ID and result in the table equals GitHub's `actions/runs?head_sha=…&event=pull_request` answer. Where no run exists, the table says "didn't start for this commit". The raw answers are kept in the thread's project files.
@@ -90,7 +109,7 @@ Noise seen live: every PR that adds a test to an existing test file gets "is eac
 
 - The AI reviewer's malformed or missing answers: unit tests only. Live, it always answered.
 - The judge's 10-minute sweep: it runs only once judge.yml is on ai-teammate's main. Only hand-started runs were tested.
-- Ruleset enforcement, live: approval of the final plan commit, stale approvals, the check required from one App.
+- Ruleset, live: that a forged status can't satisfy it is seen on PR 12 only while the judge also says needs you. A PR with a fake pass and a judge pass on different commits wasn't tried. Merging a plan after the owner's approval: waiting for PR 14.
 - More than 100 runs on one commit: unit test only.
 - Report mode, live: the test repo runs in block mode.
 - That the deciding job never runs the change: **[code]** and **[unit]** (`test_the_reviewer_gets_plain_files_only`); the live logs show `--no-checkout`.
