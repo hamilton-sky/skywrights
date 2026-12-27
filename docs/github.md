@@ -101,9 +101,12 @@ App. The other name keeps it apart from a status `skywrights` in the rule's list
 The yes to a plan is a code owner's approving review on the plan's last commit. GitHub enforces that, not Skywrights:
 
 1. On the main branch, add `.github/CODEOWNERS` with a line such as `skywrights/plans/ @you`.
-2. In the rule for the main branch, require a pull request with **Require review from Code Owners**, **Dismiss stale pull
-   request approvals when new commits are pushed** and **Require approval of the most recent reviewable push**.
-3. Don't give the agent's account a bypass.
+2. In the rule for the main branch, require a pull request with **Require review from Code Owners** and **Dismiss stale
+   pull request approvals when new commits are pushed**. Leave **Require approval of the most recent reviewable push**
+   off: with it, nobody can approve your own last push, so your own pull requests never merge. Code merges once the
+   check passes, and only plans need your yes.
+3. Don't give the agent's account a bypass, and let agents work only with their own account or App, never with yours:
+   an agent holding your token could push to an agent's plan and then approve it in your name.
 
 On a pull request with only plans, the check reads the rules and CODEOWNERS from the main branch. If anything is missing, it
 says what: a note in report mode, "needs you" in block mode, also when GitHub's rules can't be read. It can't see who

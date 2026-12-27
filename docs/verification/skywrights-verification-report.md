@@ -72,14 +72,14 @@ The live rule for main (ruleset 30633067, read with `rules/branches/main` at 14:
 - PR 12 (fake status): blocked. Its `skywrights-judge` is `action_required`. Its own `skywrights` status still says success, and the rule no longer asks for it.
 - PR 1 (judge: pass, no plan files, 0 reviews): blocked as well. GitHub's REST answer doesn't name the rule. The only rule left is last-push approval: the last push is by the repo owner's account, and nobody else can approve it. **[live]** for "blocked", the reason is inferred.
 
-### Open decision: the owner's own pull requests
+### Decided: the owner's own pull requests (owner, 2026-12-27 14:56Z: "no extra person's approval")
 
 With last-push approval on, a pull request whose last push came from the owner's account can't merge, because the owner is the only person who could approve it. AI Teammate's pull requests are pushed by its App, so the owner can approve them.
 
 | Choice | Plans still protected? | Cost |
 |---|---|---|
-| Keep it on (recommended) | Yes: a code owner approves the final head, and nobody can approve their own last push | Code from the owner's account goes through AI Teammate or a second person |
-| Turn it off | Mostly: code owner review plus dismissing stale approvals still needs the owner's yes on the final commit. Lost: an agent that pushes with the owner's token to an App's plan PR could then approve it with the same token. Skywrights' plan check reports the missing setting ("needs you" in block mode) | The owner's own PRs merge once the judge passes |
+| Keep it on | Yes: a code owner approves the final head, and nobody can approve their own last push | Code from the owner's account goes through AI Teammate or a second person |
+| **Turn it off (chosen)** | Mostly: code owner review plus dismissing stale approvals still needs the owner's yes on the final commit. Lost: an agent that pushes with the owner's token to an App's plan PR could then approve it with the same token. Skywrights no longer asks for it (`decide.GUARDS`). Agents must work with their own account or App | The owner's own PRs merge once the judge passes |
 | Owner on the bypass list | No: a bypass also skips `skywrights-judge` | - |
 
 ## 4. The evidence tables against GitHub (live)

@@ -168,8 +168,7 @@ CODEOWNERS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")  # where Gi
 GUARDS = (
     ("require_code_owner_review", "a review from a code owner"),
     ("dismiss_stale_reviews_on_push", "dismissing approvals when new commits are pushed"),
-    ("require_last_push_approval", "approval of the most recent push"),
-)
+)  # approval of the last push isn't asked: then nobody could merge the owner's own pull requests
 
 
 def owners(text, path):

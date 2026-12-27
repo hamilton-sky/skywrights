@@ -148,17 +148,19 @@ def plan_check(project, owners, rules=RULESET, mode="block"):
             [{"type": "pull_request", "parameters": GUARDED | {"dismiss_stale_reviews_on_push": False}}],
             "dismissing approvals when new commits are pushed",
         ),
-        (
-            "* @me\n",
-            [{"type": "pull_request", "parameters": GUARDED | {"require_last_push_approval": False}}],
-            "approval of the most recent push",
-        ),
         ("* @me\n", Problem("GitHub said 403"), "couldn't be read"),
     ],
 )
 def test_a_plan_whose_approval_github_doesnt_enforce_needs_you(project, owners, rules, missing):
     word, text = plan_check(project, owners, rules)
     assert word == NEEDS and "approval of this plan isn't enforced by GitHub yet" in text and missing in text
+
+
+def test_approval_of_the_last_push_is_not_needed(project):
+    """The owner decided so: with it, nobody can approve the owner's own last push, so those never merge."""
+    rules = [{"type": "pull_request", "parameters": GUARDED | {"require_last_push_approval": False}}]
+    word, text = plan_check(project, "* @me\n", rules)
+    assert "isn't enforced" not in text and "A code owner's approval of its last commit is the yes" in text
 
 
 def test_in_report_mode_a_missing_approval_rule_is_a_note(project):

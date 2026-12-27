@@ -41,7 +41,8 @@ Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else change
 
 - The yes to a plan is a code owner's approving review on its last commit. On a pull request with only plans, the check reads
   CODEOWNERS and the rules of the main branch, and names what's missing: a code owner for the plan, required code owner
-  review, dismissing stale approvals, approval of the last push. A note in report mode, "needs you" in block mode.
+  review, dismissing stale approvals. Approval of the last push isn't asked, so your own pull requests can merge. A note
+  in report mode, "needs you" in block mode.
   docs/github.md has the steps.
 
 ## 1.1.0
