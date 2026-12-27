@@ -122,7 +122,12 @@ def look(repo, main, commit, tree=None):
     if not paths:
         return Answer(fix=["nothing changed compared with the main branch"])
     if all(ONLY_PLANS.match(path) for path in paths):
-        answer = Answer(free=True, notes=["this is only a plan. Merging it is the yes, and only the person merges it"])
+        answer = Answer(
+            free=True,
+            notes=[
+                "this is only a plan. A code owner's approval of its last commit is the yes. Merge it only after that"
+            ],
+        )
         plans = [path for kind, path in changes if kind != "D"]
         if len(plans) > PLANS:
             answer.fix.append(f"{len(plans)} plans are too many for one yes. Up to {PLANS} can go together")
@@ -182,7 +187,15 @@ def look(repo, main, commit, tree=None):
             answer.needs.append(f"{why}, and the plan doesn't name it: {path}")
     fix, ask = weaken.lines(repo.diff(base, tree, "--unified=0", "--text"))
     answer.fix += fix
-    old = [path for kind, path in changes if kind in "MT" and weaken.is_test(path)]
+    old = [
+        path
+        for kind, path in changes
+        if kind in "MT"
+        and weaken.is_test(path)
+        and not weaken.only_adds_tests(
+            repo.diff(base, tree, "--unified=0", "--text", "--", path), repo.show(tree, path)
+        )
+    ]
     for question, places in (
         ("Is each old test still as strict, or does the plan ask for this?", old),
         ("These tests were moved or taken back. Do the ones that still matter still run?", gone),

@@ -132,6 +132,17 @@ def plain(name):
     return name.replace("`", "").strip().removeprefix("./").lstrip("/")
 
 
+def needed_when(commands):
+    """[(file name, [paths])] from `Test workflow: ci.yml, gvt.yml (agent/, prompts/)`. A workflow with paths in
+    brackets is needed only when one of them changed. Without brackets it is always needed. A line that can't be read
+    is a Problem: a workflow that silently drops out would be a test that nobody asked for."""
+    value = commands.get("Test workflow", "")
+    if value.count("(") != value.count(")") or re.search(r"\([^)]*\(|\)[^(,]*\)", value):
+        raise Problem("`Test workflow:` in skywrights/commands.md has a bracket that isn't closed")
+    found = re.findall(r"([^\s,()]+)(?:\s*\(([^)]*)\))?", value)
+    return [(plain(name).rsplit("/", 1)[-1], names(paths)) for name, paths in found]
+
+
 def workflows(commands):
     """The file names after `Test workflow:`, also when somebody wrote the whole path."""
-    return [name.rsplit("/", 1)[-1] for name in names(commands.get("Test workflow"))]
+    return [name for name, _ in needed_when(commands)]

@@ -100,6 +100,34 @@ def _package(text):
         return text
 
 
+NAME = re.compile(r"""^\s*(?:async\s+)?def\s+(test\w*)|\b(?:it|test)\s*\(\s*["'`]([^"'`]+)""")
+
+
+def only_adds_tests(diff, new):
+    """True when the diff of one test file only adds imports, or whole new blocks with names of their own.
+
+    Then no old test can have changed. A line taken out, a line put into an old test (a skip, an early
+    return) or a second test with an old test's name means it may have, so the question is asked.
+    """
+    after, names = (new or "").split("\n"), []
+    hunks = re.findall(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff, re.M)
+    if not hunks or "\n-" in diff.split("@@", 1)[-1]:
+        return False
+    for gone, start, count in hunks:
+        start, count = int(start), int(count or 1)
+        if gone != "0" or not count:
+            return False
+        added = after[start - 1 : start - 1 + count]
+        first = next((line for line in added if line.strip()), "")
+        follows = after[start - 1 + count] if start - 1 + count < len(after) else ""
+        imports = all(re.match(r"(import|from)\s", line) for line in added if line.strip())
+        if first[:1].isspace() or (follows.strip() and added[-1].strip() and not imports):
+            return False
+        names += [a or b for line in added if (found := NAME.search(line)) for a, b in [found.groups()]]
+    every = [a or b for line in after if (found := NAME.search(line)) for a, b in [found.groups()]]
+    return all(every.count(name) == 1 for name in names)
+
+
 def lines(diff):
     """([what has to go], [(question for the reviewer, places)]) from the lines a change adds."""
     fix, found = [], {}

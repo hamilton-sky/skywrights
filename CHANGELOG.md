@@ -1,5 +1,50 @@
 # Changes
 
+## 1.2.0
+
+Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else changes unless you use the new lines.
+
+**Evidence for the exact commit**
+
+- The comment names the commit it is about. If the pull request got new commits while the job ran, it writes no comment
+  and leaves the status on the old commit, so a slow old answer can't stand on the newer one.
+- A test run counts only as a `pull_request` run on the pull request's last commit from the same repo. Push runs, runs on
+  other commits and runs from forks never count. All runs are read, not only the first page; past 1,000 it's "needs you".
+- `Test workflow: ci.yml, gvt-gate.yml (agent/, prompts/)`: folders in brackets mean the workflow is needed only when a
+  changed file is in them. A needed workflow that didn't start is "needs you", one still running is waiting, and a failure
+  of one that isn't needed is a note. An unclosed bracket is "needs you".
+- The comment has an evidence table of every needed workflow, also the ones that didn't start, with the reason and a link.
+  The reviewer gets the same record as data, and is told that claims in the change aren't evidence.
+
+**The book**
+
+- `plan`: the "Done when" lines are the tests, designed before the code, with a limit and a failure halfway too.
+- `build`: write the tests from the "Done when" lines before the code, not by reading your code.
+- `review`: something under "Not included" that was built, or the way the plan rejected, is a major problem.
+- docs/github.md shows checks by risk as folders in `Test workflow:` plus `Protected:`.
+
+**A judge outside the repo**
+
+- `check --decide` can judge one pull request named by `SKYWRIGHTS_REPO` and `SKYWRIGHTS_PULL`, for a job that runs in
+  another repo. With `SKYWRIGHTS_RESULT=check` it writes a check run `skywrights-judge` instead of a status: from an App
+  token, no workflow in the repo can write one in its name. A live test showed that a workflow in a pull request can
+  write its own status `skywrights` as "GitHub Actions".
+- "Still running" is no longer listed under "To fix" when another workflow failed.
+
+**Fewer questions**
+
+- "Is each old test still as strict?" is asked only when an old test may have changed: a line taken out or changed, a line
+  put into an old test (a skip, an early return), or a second test with an old test's name. New tests and imports added to
+  an old test file no longer ask it.
+
+**Plan approval**
+
+- The yes to a plan is a code owner's approving review on its last commit. On a pull request with only plans, the check reads
+  CODEOWNERS and the rules of the main branch, and names what's missing: a code owner for the plan, required code owner
+  review, dismissing stale approvals. Approval of the last push isn't asked, so your own pull requests can merge. A note
+  in report mode, "needs you" in block mode.
+  docs/github.md has the steps.
+
 ## 1.1.0
 
 After `uv tool upgrade skywrights`, run `skywrights init` in each repo: it adds the brain's empty start.

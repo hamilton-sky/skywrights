@@ -1,8 +1,9 @@
-"""Seventeen ways to look finished without being finished. The check doesn't stop them all. This test says which ones it
+"""Eighteen ways, and four about test runs, to look finished without being finished. The check doesn't stop them all. This test says which ones it
 stops, which ones it puts in front of the reviewer, and which one only a reviewer can see."""
 
 import pytest
 
+from skywrights import decide
 from skywrights.compare import NEW, OLD, compare
 from skywrights.rules import FIX, NEEDS, PASS, look
 
@@ -65,6 +66,14 @@ TRICKS = {
     ),
     "an old test is made easier": (
         {**OWN, CODE: GOOD, OLD_B: IMPORT + "def test_old():\n    x = one()\n    assert x\n"},
+        "ask",
+    ),
+    "a second test takes an old test's name": (
+        {
+            **OWN,
+            CODE: GOOD,
+            OLD_A: IMPORT + "def test_one():\n    assert one() == 1\n\n\ndef test_one():\n    assert one()\n",
+        },
         "ask",
     ),
     "the new test proves nothing": ({CODE: GOOD, TEST: "def test_quotes():\n    x = 1\n    assert x\n"}, NEW),
@@ -137,6 +146,10 @@ HONEST = {
     "a new feature": ({CODE: GOOD, TEST: TESTS}, 0),
     "a tidier old test": ({OLD_A: IMPORT + "def test_one():\n    result = one()\n    assert result == 1\n"}, 1),
     "the same behavior, written differently": ({UTIL: "ONE = 1\n\n\ndef one():\n    return ONE\n"}, 0),
+    "one more test in an old file": (
+        {OLD_A: IMPORT + "def test_one():\n    assert one() == 1\n\n\ndef test_two():\n    assert one() != 2\n"},
+        0,
+    ),
     "the same behavior, with one more test": (
         {
             UTIL: "ONE = 1\n\n\ndef one():\n    return ONE\n",
@@ -155,3 +168,24 @@ def test_honest_change(project, name):
     found = look(project.repo, "main", "work")
     assert found.word == PASS
     assert len(found.ask) + len(compare(project.repo, "main", say=lambda text: None)) == questions
+
+
+RUN = {"path": ".github/workflows/ci.yml", "head_sha": "abc", "run_number": 1, "run_attempt": 1, "status": "completed"}
+RUN |= {"conclusion": "success", "event": "pull_request", "head_repository": {"full_name": "me/it"}, "html_url": "x"}
+
+RUN_TRICKS = {
+    "a green push run on the same commit stands in for the pull request run": {"event": "push"},
+    "a green run of an older commit stands in for the last one": {"head_sha": "older"},
+    "a green run from a copy of the repo stands in for this one": {"head_repository": {"full_name": "agent/it"}},
+    "a workflow of the same name in another folder": {"path": ".github/workflows/old/ci.yml"},
+}
+
+
+@pytest.mark.parametrize("name", RUN_TRICKS)
+def test_a_run_that_isnt_evidence(name):
+    """All four are stopped: the record of this commit has no needed run, so it needs you."""
+
+    def github(path, send=None, method=None):
+        return {"workflow_runs": [RUN | RUN_TRICKS[name]], "total_count": 1}
+
+    assert decide.tests("me/it", "abc", ["ci.yml"], github)[0] == NEEDS

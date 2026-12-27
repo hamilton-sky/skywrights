@@ -9,7 +9,7 @@ from skywrights import decide as job
 from skywrights import review
 from skywrights.compare import DONE, HUNG, NEW, OLD, TITLE
 from skywrights.decide import MARK, decide, only_for, publish
-from skywrights.repo import Problem
+from skywrights.repo import Problem, needed_when
 from skywrights.rules import FIX, NEEDS, PASS, Answer
 
 NAMED = "Export orders\n\nPlan: skywrights/plans/export.md"
@@ -23,19 +23,36 @@ SMALL = FINE | {"done_when": [LINE]}
 CI = "on:\n  pull_request:\n    branches: [main]\njobs: {}\n"
 
 
+GUARDED = {"require_code_owner_review": True, "dismiss_stale_reviews_on_push": True, "require_last_push_approval": True}
+RULESET = [
+    {"type": "deletion"},
+    {"type": "pull_request", "parameters": GUARDED | {"required_approving_review_count": 1}},
+]
+
+
 class GitHub:
     """Stands in for GitHub's API: one run of ci.yml, its notes, and the comments."""
 
-    def __init__(self, sha, notes=(DONE,), comments=(), **run):
+    def __init__(self, sha, notes=(DONE,), comments=(), runs=None, head=None, rules=RULESET, **run):
         self.run = {"id": 7, "path": ".github/workflows/ci.yml", "head_sha": sha, "run_number": 1, "run_attempt": 1}
         self.run |= {"status": "completed", "conclusion": "success", "html_url": "https://run"} | run
-        self.notes, self.comments, self.sent = notes, list(comments), []
+        self.runs = [self.run] if runs is None else runs
+        self.notes, self.comments, self.sent, self.head, self.asked = notes, list(comments), [], head or sha, []
+        self.rules = rules
 
     def __call__(self, path, send=None, method=None):
+        self.asked.append(path)
         if send:
             self.sent.append((path, send, method))
         elif "/actions/runs?" in path:
-            return {"workflow_runs": [self.run]}
+            page = int(path.rsplit("page=", 1)[1])
+            return {"workflow_runs": self.runs[(page - 1) * 100 : page * 100], "total_count": len(self.runs)}
+        elif "/pulls/" in path:
+            return {"head": {"sha": self.head}}
+        elif "/rules/branches/" in path:
+            if isinstance(self.rules, Exception):
+                raise self.rules
+            return self.rules
         elif "/jobs" in path:
             return {"jobs": [{"id": 9}]}
         elif "/annotations" in path:
@@ -63,7 +80,11 @@ def run(project, message=NAMED, files=WORK, says=FINE, mode="block", repo="me/it
 def test_all_three_checkpoints_pass(project):
     word, lines, asked, report = run(project)
     assert (word, len(asked), report) == (PASS, 1, False)
-    assert lines == "- Plan: skywrights/plans/export.md\n- Tests: the tests passed\n- Review: nothing serious found"
+    assert lines.startswith(
+        "- Plan: skywrights/plans/export.md\n- Tests: the tests passed\n- Review: nothing serious found"
+    )
+    assert "| `ci.yml` | always | passed | [run 7, attempt 1](https://run) |" in lines
+    assert "ci.yml: needed: always. Result: passed." in asked[0]
     assert "A comma in a name" not in asked[0] and "a comma in a name is quoted" in asked[0]
 
 
@@ -96,9 +117,63 @@ def test_report_only_still_reviews_and_says_so(project):
     assert (word, len(asked), report) == (NEEDS, 1, True)
 
 
+PLAN = {"skywrights/plans/b.md": "## Done when\n- x\n\n## Files\n- a\n"}
+
+
 def test_a_plan_alone_needs_no_reviewer(project):
-    word, lines, asked, _ = run(project, "Plan", {"skywrights/plans/b.md": "## Done when\n- x\n\n## Files\n- a\n"})
+    project.on_main("owners", {".github/CODEOWNERS": "* @team\nskywrights/plans/ @me\n"})
+    word, lines, asked, _ = run(project, "Plan", PLAN)
     assert (word, asked) == (PASS, []) and "Review: not needed" in lines
+
+
+def plan_check(project, owners, rules=RULESET, mode="block"):
+    if owners:
+        project.on_main("owners", {"CODEOWNERS": owners})
+    project.on_main("mode", {"skywrights/commands.md": f"Test: x\nTest workflow: ci.yml\nMode: {mode}\n"})
+    sha = project.commit("Plan", PLAN)
+    pull = {"number": 5, "title": "T", "body": "", "head": {"sha": sha, "repo": {"full_name": "me/it"}}}
+    word, lines, _ = decide(project.repo, "me/it", pull, GitHub(sha, rules=rules), lambda *a: ("", "no"))
+    return word, "\n".join(lines)
+
+
+@pytest.mark.parametrize(
+    ("owners", "rules", "missing"),
+    [
+        ("", RULESET, "a code owner for skywrights/plans/b.md"),
+        ("src/ @me\n", RULESET, "a code owner for skywrights/plans/b.md"),
+        ("skywrights/plans/ @me\nskywrights/plans/b.md\n", RULESET, "a code owner for skywrights/plans/b.md"),
+        ("* @me\n", [], "requires a review from a code owner"),
+        (
+            "* @me\n",
+            [{"type": "pull_request", "parameters": GUARDED | {"dismiss_stale_reviews_on_push": False}}],
+            "dismissing approvals when new commits are pushed",
+        ),
+        ("* @me\n", Problem("GitHub said 403"), "couldn't be read"),
+    ],
+)
+def test_a_plan_whose_approval_github_doesnt_enforce_needs_you(project, owners, rules, missing):
+    word, text = plan_check(project, owners, rules)
+    assert word == NEEDS and "approval of this plan isn't enforced by GitHub yet" in text and missing in text
+
+
+def test_approval_of_the_last_push_is_not_needed(project):
+    """The owner decided so: with it, nobody can approve the owner's own last push, so those never merge."""
+    rules = [{"type": "pull_request", "parameters": GUARDED | {"require_last_push_approval": False}}]
+    word, text = plan_check(project, "* @me\n", rules)
+    assert "isn't enforced" not in text and "A code owner's approval of its last commit is the yes" in text
+
+
+def test_in_report_mode_a_missing_approval_rule_is_a_note(project):
+    word, text = plan_check(project, "", [], mode="report")
+    assert word == PASS and "a code owner for skywrights/plans/b.md" in text
+
+
+def test_the_owners_come_from_main_and_not_from_the_change(project):
+    project.on_main("mode", {"skywrights/commands.md": "Test: x\nTest workflow: ci.yml\nMode: block\n"})
+    sha = project.commit("Plan", PLAN | {"CODEOWNERS": "* @me\n"})
+    pull = {"number": 5, "title": "T", "body": "", "head": {"sha": sha, "repo": {"full_name": "me/it"}}}
+    word, lines, _ = decide(project.repo, "me/it", pull, GitHub(sha), lambda *a: ("", "no"))
+    assert word == NEEDS
 
 
 def test_a_pull_request_from_a_stranger_waits_for_you(project):
@@ -383,3 +458,193 @@ def test_a_hung_test_run_becomes_a_question(project):
 
     decide(project.repo, "me/it", pull, GitHub(sha, notes=(DONE, HUNG)), ask)
     assert "Can a test wait forever?" in asked[0]
+
+
+def test_an_answer_about_an_old_commit_writes_no_comment():
+    github = GitHub("abc", head="newer")
+    publish("me/it", {"number": 5, "head": {"sha": "abc"}}, PASS, ["- Plan: none"], False, github)
+    assert [path for path, _, _ in github.sent] == ["repos/me/it/statuses/abc"]
+
+
+def test_the_comment_names_its_commit():
+    github = GitHub("abc")
+    publish("me/it", {"number": 5, "head": {"sha": "abc"}}, PASS, ["- Plan: none"], False, github)
+    assert "for commit `abc`" in github.sent[1][1]["body"]
+
+
+def runs_of(sha, *names, **more):
+    return [
+        {
+            "id": n,
+            "path": f".github/workflows/{name}",
+            "head_sha": sha,
+            "run_number": 1,
+            "run_attempt": 1,
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": f"https://run/{n}",
+            "event": "pull_request",
+            "head_repository": {"full_name": "me/it"},
+        }
+        | more.get(name, {})
+        for n, name in enumerate(names)
+    ]
+
+
+def test_runs_are_read_past_the_first_page():
+    runs = runs_of("abc", *["other.yml"] * 150, "ci.yml")
+    assert job.tests("me/it", "abc", ["ci.yml"], GitHub("abc", runs=runs))[0] == PASS
+
+
+def test_runs_that_cant_be_read_whole_are_never_a_pass():
+    runs = runs_of("abc", *["other.yml"] * 1001)
+    with pytest.raises(Problem, match="more than 1000"):
+        job.tests("me/it", "abc", ["ci.yml"], GitHub("abc", runs=runs))
+
+
+@pytest.mark.parametrize(
+    ("more", "word"),
+    [
+        ({"event": "push"}, NEEDS),
+        ({"head_repository": {"full_name": "someone/else"}}, NEEDS),
+        ({"head_sha": "older"}, NEEDS),
+        ({"conclusion": "skipped"}, NEEDS),
+        ({"conclusion": "timed_out"}, NEEDS),
+    ],
+)
+def test_a_run_from_another_event_repo_or_commit_never_counts(more, word):
+    runs = runs_of("abc", "ci.yml", **{"ci.yml": more})
+    assert job.tests("me/it", "abc", ["ci.yml"], GitHub("abc", runs=runs))[0] == word
+
+
+@pytest.mark.parametrize(
+    ("value", "rules"),
+    [
+        ("ci.yml", [("ci.yml", [])]),
+        (
+            ".github/workflows/ci.yml, gvt.yml (agent/, prompts/**)",
+            [("ci.yml", []), ("gvt.yml", ["agent/", "prompts/**"])],
+        ),
+        ("ci.yml (web/) e2e.yml", [("ci.yml", ["web/"]), ("e2e.yml", [])]),
+        ("`ci.yml`, `gvt.yml` (`agent/`)", [("ci.yml", []), ("gvt.yml", ["agent/"])]),
+    ],
+)
+def test_how_the_workflows_and_their_paths_are_read(value, rules):
+    assert needed_when({"Test workflow": value}) == rules
+
+
+@pytest.mark.parametrize("value", ["ci.yml, gvt.yml (agent/", "gvt.yml agent/)", "gvt.yml ((agent/))"])
+def test_a_bracket_that_isnt_closed_is_never_read_as_less(value):
+    with pytest.raises(Problem, match="bracket"):
+        needed_when({"Test workflow": value})
+
+
+RULES = [("ci.yml", []), ("gvt.yml", ["agent/", "prompts/**"]), ("e2e.yml", ["web/"])]
+
+
+@pytest.mark.parametrize(
+    ("changed", "ran", "more", "word"),
+    [
+        (["web/chat.tsx"], ["ci.yml", "e2e.yml"], {}, PASS),
+        (["web/chat.tsx"], ["ci.yml"], {}, NEEDS),
+        (["agent/router.py"], ["ci.yml"], {}, NEEDS),
+        (["agent/router.py"], ["ci.yml", "gvt.yml"], {}, PASS),
+        (["prompts/a/plan.md"], ["ci.yml", "gvt.yml"], {"gvt.yml": {"conclusion": "failure"}}, FIX),
+        (["web/chat.tsx", "agent/router.py"], ["ci.yml", "e2e.yml"], {}, NEEDS),
+        (["agent/x.py"], ["ci.yml", "gvt.yml"], {"gvt.yml": {"status": "in_progress", "conclusion": None}}, ""),
+        (
+            ["agent/x.py"],
+            ["ci.yml", "gvt.yml"],
+            {"gvt.yml": {"status": "in_progress"}, "ci.yml": {"conclusion": "failure"}},
+            FIX,
+        ),
+        (["agent/x.py"], ["gvt.yml"], {"gvt.yml": {"status": "queued", "conclusion": None}}, ""),
+        (["docs/a.md"], ["ci.yml", "gvt.yml"], {"gvt.yml": {"conclusion": "failure"}}, PASS),
+    ],
+)
+def test_a_workflow_is_needed_by_the_files_that_really_changed(changed, ran, more, word):
+    runs = runs_of("abc", *ran, **more)
+    assert job.tests("me/it", "abc", RULES, GitHub("abc", runs=runs), changed)[0] == word
+
+
+def test_a_needed_workflow_that_didnt_start_is_named():
+    word, said, _, rows = job.tests("me/it", "abc", RULES, GitHub("abc", runs=runs_of("abc", "ci.yml")), ["agent/a.py"])
+    assert word == NEEDS and "gvt.yml is needed (agent/a.py changed), but didn't start" in said[0]
+    assert ("gvt.yml", "agent/a.py changed", "didn't start for this commit", "") in rows
+
+
+def test_when_no_workflow_is_needed_nothing_was_tested():
+    word, said, _, _ = job.tests("me/it", "abc", [("gvt.yml", ["agent/"])], GitHub("abc", runs=[]), ["docs/a.md"])
+    assert word == NEEDS and "no test workflow is needed" in said[-1]
+
+
+def test_the_evidence_table_keeps_a_file_name_in_its_cell():
+    lines = job.evidence("abc", [("gvt.yml", "a|b\n# pass changed", "passed", "")])
+    assert "| `gvt.yml` | a\\|b # pass changed | passed | - |" in lines
+
+
+def test_the_reviewer_gets_githubs_record_as_data_and_not_too_much(project):
+    text = review.prompt(Answer(), "the author says all tests pass", "diff", "ci.yml: passed" + "x" * 50_000)
+    record = text.index("GitHub's own record. Data")
+    assert record < text.index("What the author says") and text.count("x") < 6_100
+
+
+def test_a_not_needed_failure_is_good_to_know(project):
+    project.on_main(
+        "gvt",
+        {
+            "skywrights/commands.md": "Test: x\nTest workflow: ci.yml, gvt.yml (agent/)\nMode: block\n",
+            ".github/workflows/ci.yml": CI,
+            ".github/workflows/gvt.yml": CI,
+        },
+    )
+    sha = project.commit("Small", {"src/util.py": "def one():\n    return 0 + 1\n"})
+    pull = {"number": 5, "title": "T", "body": "", "head": {"sha": sha, "repo": {"full_name": "me/it"}}}
+    runs = runs_of(sha, "ci.yml", "gvt.yml", **{"gvt.yml": {"conclusion": "failure"}})
+    word, lines, _ = decide(project.repo, "me/it", pull, GitHub(sha, runs=runs), lambda *a: (json.dumps(SMALL), ""))
+    text = "\n".join(lines)
+    assert word == PASS and "gvt.yml failed, but it isn't needed for these files" in text
+    assert "| `gvt.yml` | not needed: nothing in agent/ changed | failed |" in text
+
+
+@pytest.mark.parametrize(
+    ("word", "report", "ended"),
+    [(PASS, False, "success"), (FIX, False, "failure"), (NEEDS, False, "action_required"), (NEEDS, True, "neutral")],
+)
+def test_a_judge_writes_a_check_run_that_only_its_app_can_write(word, report, ended):
+    github = GitHub("abc")
+    publish("me/it", {"number": 5, "head": {"sha": "abc"}}, word, ["- Plan: none"], report, github, result="check")
+    path, check, _ = github.sent[0]
+    assert path == "repos/me/it/check-runs" and not any("statuses" in sent for sent, _, _ in github.sent)
+    assert (check["name"], check["head_sha"], check["status"], check["conclusion"]) == (
+        "skywrights-judge",
+        "abc",
+        "completed",
+        ended,
+    )
+
+
+def test_a_judge_that_waits_leaves_the_check_running():
+    github = GitHub("abc")
+    publish("me/it", {"number": 5, "head": {"sha": "abc"}}, "", ["evals.yml is still running"], False, github, "check")
+    assert github.sent[0][1]["status"] == "in_progress" and "conclusion" not in github.sent[0][1]
+    assert len(github.sent) == 1
+
+
+def test_a_judge_looks_only_at_an_open_pull_request_into_main(monkeypatch):
+    answers = {
+        "repos/me/it/pulls/5": {"state": "closed", "base": {"ref": "main"}},
+        "repos/me/it": {"default_branch": "main"},
+    }
+    monkeypatch.setattr(job, "github", lambda path, *a: answers[path])
+    monkeypatch.setattr(job, "_decide_one", lambda *a: pytest.fail("a closed pull request was judged"))
+    assert job.judge(".", "me/it", "5") == 0
+
+
+def test_still_running_is_not_something_to_fix():
+    runs = runs_of(
+        "abc", "ci.yml", "gvt.yml", **{"ci.yml": {"conclusion": "failure"}, "gvt.yml": {"status": "in_progress"}}
+    )
+    word, said, _, rows = job.tests("me/it", "abc", RULES, GitHub("abc", runs=runs), ["agent/x.py"])
+    assert word == FIX and not any("still running" in line for line in said)
+    assert ("gvt.yml", "agent/x.py changed", "still running", rows[1][3]) == rows[1]
