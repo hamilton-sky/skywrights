@@ -49,7 +49,7 @@ Each one that applies becomes a "Done when" line. The others go under **Not incl
 Two goals, two plans. Don't tidy code nearby. More than ten "Done when" lines? Split it.
 
 ## Get the yes, and wait for it {#approval}
-Open a pull request with only the plan, the choice that matters most first. Their merge is the yes. Never merge or approve it yourself.
+Open a pull request with only the plan, the choice that matters most first. Their approving review is the yes. Never merge or approve it yourself.
 Silence isn't a yes. If the plan has to change, ask again.
 
 **Stored data changes too?** `skywrights get plan/migration`

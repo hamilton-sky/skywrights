@@ -1,5 +1,28 @@
 # Changes
 
+## 1.2.0
+
+Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else changes unless you use the new lines.
+
+**Evidence for the exact commit**
+
+- The comment names the commit it is about. If the pull request got new commits while the job ran, it writes no comment
+  and leaves the status on the old commit, so a slow old answer can't stand on the newer one.
+- A test run counts only as a `pull_request` run on the pull request's last commit from the same repo. Push runs, runs on
+  other commits and runs from forks never count. All runs are read, not only the first page; past 1,000 it's "needs you".
+- `Test workflow: ci.yml, gvt-gate.yml (agent/, prompts/)`: folders in brackets mean the workflow is needed only when a
+  changed file is in them. A needed workflow that didn't start is "needs you", one still running is waiting, and a failure
+  of one that isn't needed is a note. An unclosed bracket is "needs you".
+- The comment has an evidence table of every needed workflow, also the ones that didn't start, with the reason and a link.
+  The reviewer gets the same record as data, and is told that claims in the change aren't evidence.
+
+**Plan approval**
+
+- The yes to a plan is a code owner's approving review on its last commit. On a pull request with only plans, the check reads
+  CODEOWNERS and the rules of the main branch, and names what's missing: a code owner for the plan, required code owner
+  review, dismissing stale approvals, approval of the last push. A note in report mode, "needs you" in block mode.
+  docs/github.md has the steps.
+
 ## 1.1.0
 
 After `uv tool upgrade skywrights`, run `skywrights init` in each repo: it adds the brain's empty start.

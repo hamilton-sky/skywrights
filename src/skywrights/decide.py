@@ -11,8 +11,8 @@ from itertools import takewhile
 from urllib.parse import urlencode
 
 from skywrights import compare, review
-from skywrights.repo import COMMANDS, Problem, Repo, settings, workflows
-from skywrights.rules import FIX, LOCK, NEEDS, PASS, Answer, look
+from skywrights.repo import COMMANDS, Problem, Repo, needed_when, settings
+from skywrights.rules import FIX, LOCK, NEEDS, PASS, Answer, look, matches
 
 MARK = "<!-- skywrights -->"
 ASKS = {
@@ -60,30 +60,150 @@ def only_for(text, branch):
     return False
 
 
-def tests(repo, sha, files, call=github):
-    """(word, what GitHub's record says, flags). The word is "" while the tests still run. The flags are None when the
-    two comparisons didn't run."""
-    if not files:
-        return NEEDS, f"{COMMANDS} has no `Test workflow:` line", None
-    runs = call(f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100")["workflow_runs"]
-    flags = None
-    for name in files:
-        mine = [r for r in runs if r["path"].split("@")[0] == f".github/workflows/{name}" and r["head_sha"] == sha]
+RUNS_PAGES = 10  # pages of 100 workflow runs for one commit. More than that can't be read whole
+
+
+def pages(call, path, key):
+    """Every item of a list that GitHub gives out in pages of 100. A list that can't be read whole is a Problem."""
+    found = []
+    for page in range(1, RUNS_PAGES + 1):
+        part = call(f"{path}&per_page=100&page={page}")
+        found += part[key]
+        if len(part[key]) < 100 or len(found) >= part.get("total_count", len(found) + 1):
+            return found
+    raise Problem(f"GitHub has more than {RUNS_PAGES * 100} {key.replace('_', ' ')} for this commit")
+
+
+def needed(rule, changed):
+    """(is this workflow needed, why) for the files that changed."""
+    name, paths = rule
+    if not paths:
+        return True, "always"
+    hit = next((path for path in changed if matches(path, paths)), None)
+    if hit:
+        return True, f"{hit} changed"
+    return False, "not needed: nothing in " + ", ".join(paths) + " changed"
+
+
+def tests(repo, sha, rules, call=github, changed=()):
+    """(word, what GitHub's record says, flags, rows). The word is "" while a needed workflow still runs. The flags are
+    None when the two comparisons didn't run. A row is (workflow, why it's needed, what happened, link) for the
+    evidence table. Only runs for the pull request's own head commit count, started by `pull_request` in this repo."""
+    rules = [(rule, []) if isinstance(rule, str) else rule for rule in rules]
+    if not rules:
+        return NEEDS, [f"{COMMANDS} has no `Test workflow:` line"], None, []
+    runs = pages(call, f"repos/{repo}/actions/runs?head_sha={sha}&event=pull_request", "workflow_runs")
+    rows, waiting, failed, unsure, done = [], [], [], [], []
+    for name, paths in rules:
+        need, why = needed((name, paths), changed)
+        mine = [
+            r
+            for r in runs
+            if r["path"].split("@")[0] == f".github/workflows/{name}"
+            and r["head_sha"] == sha
+            and r.get("event", "pull_request") == "pull_request"
+            and (r.get("head_repository") or {}).get("full_name", repo) == repo
+        ]
         run = max(mine, key=lambda r: (r["run_number"], r["run_attempt"]), default=None)
         if not run:
-            return NEEDS, f"{name} didn't run for this commit", None
-        ended = run["conclusion"]
-        if run["status"] != "completed":
-            return "", f"{name} is still running", None
-        if ended != "success":
-            return FIX if ended == "failure" else NEEDS, f"{name} ended as {ended}: {run['html_url']}", None
-        for job in call(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]:
+            state, link = "didn't start for this commit", ""
+        else:
+            link = f"[run {run['id']}, attempt {run['run_attempt']}]({run['html_url']})"
+            state = "still running" if run["status"] != "completed" else _ended(run["conclusion"])
+        rows.append((name, why, state, link))
+        if not need:
+            continue
+        if not run:
+            unsure.append(f"{name} is needed ({why}), but didn't start for this commit. Check its `on:` and `paths:`")
+        elif run["status"] != "completed":
+            waiting.append(f"{name} is still running")
+        elif run["conclusion"] == "failure":
+            failed.append(f"{name} failed: {run['html_url']}")
+        elif run["conclusion"] != "success":
+            unsure.append(f"{name} ended as {run['conclusion']}: {run['html_url']}")
+        else:
+            done.append(run)
+    if not any(needed(rule, changed)[0] for rule in rules):
+        unsure.append("no test workflow is needed for these files. Give one workflow in `Test workflow:` no brackets")
+    if waiting and not failed:
+        return "", waiting + unsure, None, rows
+    if unsure or failed:
+        return (NEEDS if unsure else FIX), unsure + failed + waiting, None, rows
+    flags = None
+    for run in done:
+        for job in pages(call, f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest", "jobs"):
             notes = call(f"repos/{repo}/check-runs/{job['id']}/annotations?per_page=100")
             said = {n["message"] for n in notes if n["title"] == compare.TITLE}
             # Only these fixed sentences are taken over. The rest of what a test job prints is the change's own word.
             if compare.DONE in said:
                 flags = (flags or []) + [flag for flag in ASKS if flag in said]
-    return PASS, "the tests passed", flags
+    return PASS, ["the tests passed"], flags, rows
+
+
+def _ended(conclusion):
+    return {"success": "passed", "failure": "failed"}.get(conclusion, f"ended as {conclusion}")
+
+
+def evidence(sha, rows):
+    """The evidence table for the comment. Names of changed files come from the change, so no cell can break a line
+    or a column."""
+    if not rows:
+        return []
+    cell = lambda text: " ".join(str(text).split()).replace("|", "\\|")[:200]  # noqa: E731
+    table = [f"**Evidence for commit `{sha}`** (GitHub's record of `pull_request` runs)", ""]
+    table += ["| Workflow | Needed | Result | Run |", "|---|---|---|---|"]
+    table += [
+        f"| `{cell(name)}` | {cell(why)} | {cell(state)} | {cell(link) or '-'} |" for name, why, state, link in rows
+    ]
+    return ["", *table]
+
+
+def facts(sha, rows):
+    """The same record for the reviewer, as plain lines."""
+    lines = [f"{name}: needed: {why}. Result: {state}. {link}".strip() for name, why, state, link in rows[:30]]
+    return f"commit {sha}, `pull_request` runs only\n" + "\n".join(" ".join(line.split())[:300] for line in lines)
+
+
+CODEOWNERS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")  # where GitHub looks, in this order
+GUARDS = (
+    ("require_code_owner_review", "a review from a code owner"),
+    ("dismiss_stale_reviews_on_push", "dismissing approvals when new commits are pushed"),
+    ("require_last_push_approval", "approval of the most recent push"),
+)
+
+
+def owners(text, path):
+    """The owners of a file, by the last line of CODEOWNERS that matches it, as GitHub reads it."""
+    found = []
+    for line in (text or "").splitlines():
+        parts = line.split("#", 1)[0].split()
+        if parts and _owns(parts[0], path):
+            found = parts[1:]
+    return found
+
+
+def _owns(pattern, path):
+    if pattern in ("*", "**"):
+        return True
+    anchored = "/" in pattern.rstrip("/")
+    shape = re.escape(pattern.strip("/")).replace(r"\*\*", "\0").replace(r"\*", "[^/]*").replace("\0", ".*")
+    return bool(re.fullmatch(("" if anchored else "(.*/)?") + shape + "(/.*)?", path, re.S))
+
+
+def approval(repo, branch, git, main, plans, call=github):
+    """What is missing for GitHub itself to make a code owner's approval of a plan's last commit the yes. Without it
+    an agent that can merge could merge its own plan, or an old approval could stay on a changed plan."""
+    text = next((found for name in CODEOWNERS if (found := git.show(main, name)) is not None), None)
+    unowned = [plan for plan in plans if not owners(text, plan)]
+    missing = ["a code owner for " + ", ".join(unowned) + " in CODEOWNERS on the main branch"] if unowned else []
+    try:
+        rules = call(f"repos/{repo}/rules/branches/{branch}?per_page=100")
+    except Problem:
+        return missing + ["GitHub's rules for the main branch, which couldn't be read"]
+    asked = [rule.get("parameters") or {} for rule in rules or [] if rule.get("type") == "pull_request"]
+    return missing + [
+        f"a rule for {branch} that requires {words}" for key, words in GUARDS if not any(a.get(key) for a in asked)
+    ]
 
 
 def decide(git, repo, pull, call=github, ask=review.ask):
@@ -97,31 +217,44 @@ def decide(git, repo, pull, call=github, ask=review.ask):
     if not git.commit(sha):
         return "", ["a newer commit replaced this one"], report
 
-    answer, files = look(git, main, sha), workflows(commands)
-    word, said, flags = tests(repo, sha, files, call)
+    answer, rules = look(git, main, sha), needed_when(commands)
+    changed = [path for _, path in git.changes(git.base(main, sha), sha)]
+    word, said, flags, rows = tests(repo, sha, rules, call, changed)
     if not word:
-        return "", [said], report
+        return "", said, report
+    files = [name for name, _ in rules]
     if wrong:
         answer.needs.append(wrong)
     texts, branch = [git.show(main, f".github/workflows/{name}") or "" for name in files], main.split("/", 3)[-1]
+    if answer.free:
+        plans = [path for kind, path in git.changes(git.base(main, sha), sha) if kind != "D"]
+        missing = approval(repo, branch, git, main, plans, call)
+        (answer.notes if report else answer.needs).extend(
+            "an approval of this plan isn't enforced by GitHub yet. Missing: " + what + ". See docs/github.md, "
+            '"Plan approval"'
+            for what in missing
+        )
     if not all(only_for(text, branch) for text in texts):
         (answer.notes if report else answer.needs).append(
             f"the test workflow has to run only for pull requests into {branch}. Under `pull_request:`, add "
             f"the line `branches: [{branch}]`"
         )
     if word != PASS:
-        (answer.fix if word == FIX else answer.needs).append(said)
+        (answer.fix if word == FIX else answer.needs).extend(said)
     elif flags is None:
         promised = any("check --tests" in text for text in texts)
         (answer.needs if promised else answer.notes).append("the two test comparisons didn't run")
     else:
         answer.ask += [(ASKS[flag], []) for flag in flags]
 
+    unneeded = [name for name, why, state, _ in rows if why.startswith("not needed") and state == "failed"]
+    answer.notes += [f"{name} failed, but it isn't needed for these files" for name in unneeded]
     reviewed, found, asked = "**not done**, because of the points below", [], answer.ask
     if answer.free:
         reviewed = "not needed"
     elif word == PASS and (report or answer.word == PASS):
-        verdict, found, problem = _review(git, main, pull, answer, said, commands.get("Reviewer", "claude"), ask)
+        record = facts(sha, rows)
+        verdict, found, problem = _review(git, main, pull, answer, record, commands.get("Reviewer", "claude"), ask)
         reviewed, asked = ("not finished, see below", answer.ask) if problem else (FOUND[verdict], [])
         if problem:
             reviewed = "**not done**, see below"
@@ -132,10 +265,10 @@ def decide(git, repo, pull, call=github, ask=review.ask):
             answer.needs.append("the reviewer couldn't tell. See below")
     head = [
         "- Plan: " + (answer.plan or "none"),
-        "- Tests: " + (said if word == PASS else "see below"),
+        "- Tests: " + (said[0] if word == PASS else "see below"),
         "- Review: " + reviewed,
     ]
-    return answer.word, head + _lines(answer, found, asked), report
+    return answer.word, head + _lines(answer, found, asked) + evidence(sha, rows), report
 
 
 def _review(git, main, pull, answer, said, reviewer, ask):
@@ -188,13 +321,20 @@ def publish(repo, pull, word, lines, report, call=github):
         "description": (("report only: " if report and word else "") + (word or lines[0]) + _unreviewed(lines))[:140],
         "target_url": f"{server}/{repo}/actions/runs/{run}",
     }
-    call(f"repos/{repo}/statuses/{pull['head']['sha']}", status)
+    sha = pull["head"]["sha"]
+    call(f"repos/{repo}/statuses/{sha}", status)
     if not word:
+        return
+    # The comment belongs to the pull request, not to one commit. An answer about a commit that is no longer its head
+    # stays on that commit's status only, so a slow old answer can't replace the newer one.
+    head = call(f"repos/{repo}/pulls/{pull['number']}")["head"]["sha"]
+    if head != sha:
+        print(f"The pull request moved on to {head}, so the comment about {sha} isn't written.")
         return
     # An @name written by the change or the reviewer must not call anyone, and a `<!--` must not hide a line.
     text = re.sub("[@<]", "\\g<0>\u200b", review.hide("\n".join(lines)))
     mode = " (report only, nothing is blocked)" if report else ""
-    body = {"body": f"{MARK}\n**Skywrights: {word}**{mode}\n\n{text}"[:60000]}
+    body = {"body": f"{MARK}\n**Skywrights: {word}**{mode} for commit `{sha}`\n\n{text}"[:60000]}
     where = f"repos/{repo}/issues/{pull['number']}/comments"
     for comment in call(where + "?per_page=100"):
         if comment["user"]["login"] == "github-actions[bot]" and comment["body"].startswith(MARK):

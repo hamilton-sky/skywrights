@@ -13,6 +13,8 @@ with the main branch. The job on GitHub uses the same rules, and always takes th
 | a protected file changed, and the plan doesn't name it | name it in the plan |
 | a file that steers the tests changed, such as `conftest.py`, or a test file was deleted | name it in the plan |
 | the plan isn't in the main branch, or was already used by a merged change | merge it, or change it and merge it again |
+| a needed test workflow didn't start for the pull request's last commit, or ended as neither passed nor failed | check its `on:` and `paths:`, or run it again |
+| no test workflow in `Test workflow:` is needed for the changed files | add one without brackets |
 
 Change the plan in its own pull request, merge it, then update your branch from the main branch.
 
@@ -27,6 +29,13 @@ protected files in it, unless the folder itself is protected.
 
 A name is a file or a folder from the top of the repo: `migrations/` and `/migrations` are the same. A `*` stands for any text, so
 `*.sql` means every SQL file, and `**/migrations/` means that folder at every level.
+
+## The evidence
+
+The comment names the commit it is about, and has a table: each workflow in `Test workflow:`, why it is needed for this
+change, what GitHub's record says (passed, failed, still running, didn't start) and a link to the run. Only GitHub's record
+counts. What a description, a commit message or the agent says about tests isn't evidence, and the reviewer is told so.
+If new commits came while the job ran, it writes no comment, so an old answer never stands on a newer commit.
 
 ## Fix it
 
@@ -63,7 +72,8 @@ These two help an honest agent. They run next to the change's own code, so a cha
 
 ## Needs no reviewer
 
-- A pull request with only plans. Merging it is the yes, so only you should merge it.
+- A pull request with only plans. A code owner's approving review on its last commit is the yes. In block mode it
+  needs you until GitHub enforces that (see docs/github.md, "Plan approval").
 
 A clean undo, which is a `git revert` of one earlier commit or merge and nothing else, needs no plan. Protected files, and
 files that steer the tests, still need you, and the reviewer still looks at it, because old code can come back with an old mistake.

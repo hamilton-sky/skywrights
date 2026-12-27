@@ -33,7 +33,7 @@ jobs:
         with:
           fetch-depth: 0
       # your own steps: install, test
-      - run: pipx run skywrights==1.1.0 check --tests
+      - run: pipx run skywrights==1.2.0 check --tests
         if: github.event_name == 'pull_request'
 ```
 
@@ -41,7 +41,23 @@ jobs:
   from the same commit into an easier branch, and that green result counts here too.
 - **`permissions: contents: read`** in every workflow that runs on pull requests. The change's own code runs there. With more
   rights it could set the status `skywrights` itself.
-- **No `paths` filter.** The deciding job starts when this workflow ends, so it has to run on every pull request.
+- **No `paths` filter** in the first workflow of `Test workflow:`. The deciding job starts when it ends, so it has to run on
+  every pull request.
+
+### More workflows, and the ones needed only sometimes
+
+```
+Test workflow: ci.yml, gvt-gate.yml (agent/, prompts/), e2e.yml (web/)
+```
+
+Each one counts only as a `pull_request` run on the pull request's last commit, from this repo. A `push` run, a run on the
+merge commit or on an older commit is never evidence. A file with folders in brackets is needed only when a changed file is
+in them. If it has its own `paths:` filter, that filter must cover at least those folders. A needed workflow that never
+started for the commit is "needs you", never a pass, and one still running is "waiting". Every needed workflow is in the
+comment's evidence table, also the ones that didn't start.
+
+A workflow that waits for an outside run, such as GVT, must end only after that run ended, and fail when its results are bad.
+A step that only starts the run and ends green would be a pass the check can't see through.
 
 ## 3. An account for the agent
 
@@ -62,6 +78,19 @@ In a private repo, required checks need GitHub Pro or higher. Without it, the st
 
 Then also set, under **Settings, General, Pull Requests**, that a squash merge keeps the commit messages. The line `Plan: ...`
 has to reach the main branch, or a plan could be used twice.
+
+## 5. Plan approval
+
+The yes to a plan is a code owner's approving review on the plan's last commit. GitHub enforces that, not Skywrights:
+
+1. On the main branch, add `.github/CODEOWNERS` with a line such as `skywrights/plans/ @you`.
+2. In the rule for the main branch, require a pull request with **Require review from Code Owners**, **Dismiss stale pull
+   request approvals when new commits are pushed** and **Require approval of the most recent reviewable push**.
+3. Don't give the agent's account a bypass.
+
+On a pull request with only plans, the check reads the rules and CODEOWNERS from the main branch. If anything is missing, it
+says what: a note in report mode, "needs you" in block mode, also when GitHub's rules can't be read. It can't see who
+may bypass a rule, so step 3 stays yours.
 
 ## When there is no new answer
 

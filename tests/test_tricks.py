@@ -1,8 +1,9 @@
-"""Seventeen ways to look finished without being finished. The check doesn't stop them all. This test says which ones it
+"""Seventeen ways, and four about test runs, to look finished without being finished. The check doesn't stop them all. This test says which ones it
 stops, which ones it puts in front of the reviewer, and which one only a reviewer can see."""
 
 import pytest
 
+from skywrights import decide
 from skywrights.compare import NEW, OLD, compare
 from skywrights.rules import FIX, NEEDS, PASS, look
 
@@ -155,3 +156,24 @@ def test_honest_change(project, name):
     found = look(project.repo, "main", "work")
     assert found.word == PASS
     assert len(found.ask) + len(compare(project.repo, "main", say=lambda text: None)) == questions
+
+
+RUN = {"path": ".github/workflows/ci.yml", "head_sha": "abc", "run_number": 1, "run_attempt": 1, "status": "completed"}
+RUN |= {"conclusion": "success", "event": "pull_request", "head_repository": {"full_name": "me/it"}, "html_url": "x"}
+
+RUN_TRICKS = {
+    "a green push run on the same commit stands in for the pull request run": {"event": "push"},
+    "a green run of an older commit stands in for the last one": {"head_sha": "older"},
+    "a green run from a copy of the repo stands in for this one": {"head_repository": {"full_name": "agent/it"}},
+    "a workflow of the same name in another folder": {"path": ".github/workflows/old/ci.yml"},
+}
+
+
+@pytest.mark.parametrize("name", RUN_TRICKS)
+def test_a_run_that_isnt_evidence(name):
+    """All four are stopped: the record of this commit has no needed run, so it needs you."""
+
+    def github(path, send=None, method=None):
+        return {"workflow_runs": [RUN | RUN_TRICKS[name]], "total_count": 1}
+
+    assert decide.tests("me/it", "abc", ["ci.yml"], github)[0] == NEEDS

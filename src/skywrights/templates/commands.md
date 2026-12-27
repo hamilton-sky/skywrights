@@ -11,7 +11,8 @@ Mode: report
 
 - **Test** runs all tests from the top of the repo.
 - **Test file** runs one test file. `{file}` stands for its name. Optional.
-- **Test workflow** is the file in `.github/workflows/` that runs them on every pull request.
+- **Test workflow** is the file in `.github/workflows/` that runs them on every pull request. Name more with commas. A
+  file with folders in brackets is needed only when a file in them changes: `ci.yml, gvt.yml (agent/, prompts/)`.
 - **Protected** files change only when an approved plan names them.
 - **Reviewer** is `claude` or `codex`, and a model after it if you like.
 - **Mode** is `report`, which blocks nothing, or `block`.
