@@ -95,7 +95,11 @@ With last-push approval on, a pull request whose last push came from the owner's
 | AI Teammate's own result | red: it waited 20 minutes for `push` runs, and this repo runs CI only on `pull_request`. Fixed on ai-teammate PR 33 (`c72c965`, with a test); the PR and its checks weren't affected | run 52172295279 |
 | Checked by Claude | 12 tests pass locally. Done-when lines 1, 2, 4, 5 and 6 give exactly the outputs the plan names | local run |
 
+| Merge | The owner chose "Claude merges after a pass" for code PRs from approved plans in this repo. Claude marked PR 18 ready and merged it on the judge's pass for `04b2224` | merge `ea16fcd` |
+
 **Found on the way:** a plan PR opened from the owner's account can never merge, because the only code owner can't approve their own PR. Plans have to come from an agent's own App. A "needs you" can't be overridden by the owner except by turning the rule off.
+
+**Follow-up idea, not built:** who merges after a pass should be the owner's choice, as a setting per repo (the owner, or the agent after a pass). Plans keep the owner's yes either way, and "needs you" or "fix it" never merges.
 
 ## 4. The evidence tables against GitHub (live)
 
