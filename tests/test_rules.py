@@ -94,6 +94,27 @@ def test_what_can_have_a_good_reason_is_a_question(project, files, question):
     assert found.ask[0][1] and "`" not in str(found.ask)  # only where it is, never the change's own words
 
 
+OLD_TEST = "from src.util import one\n\n\ndef test_one():\n    assert one() == 1\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "asked"),
+    [
+        (OLD_TEST + "\n\ndef test_two():\n    assert one() != 2\n", False),
+        ("import pytest\n" + OLD_TEST + "\n\ndef test_two():\n    assert one() != 2\n", False),
+        (OLD_TEST.replace("def test_one", "\ndef test_zero():\n    assert one() > 0\n\n\ndef test_one"), False),
+        (OLD_TEST.replace("== 1", "== 1 or True"), True),  # a changed line
+        (OLD_TEST + "\n\ndef test_one():\n    assert True or one()\n", True),  # a second test of the same name
+        (OLD_TEST.replace("    assert", "    return\n    assert"), True),  # an early return put in
+        (OLD_TEST.replace("def test_one", "@pytest.mark.skipif(1, reason='x')\ndef test_one"), True),  # a skip
+        ("from src.util import one\n", True),  # a test taken out
+    ],
+)
+def test_still_as_strict_is_asked_only_when_an_old_test_may_have_changed(project, text, asked):
+    found = answer(project, "Small", {"tests/test_util.py": text})
+    assert any("still as strict" in question for question, _ in found.ask) == asked
+
+
 def test_many_places_are_one_question(project):
     found = answer(project, "Small", {"src/util.py": "".join(f"x{n} = 1  # noqa\n" for n in range(40))})
     assert len(found.ask) == 1 and len(found.ask[0][1]) == 40

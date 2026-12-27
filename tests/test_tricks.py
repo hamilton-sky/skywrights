@@ -1,4 +1,4 @@
-"""Seventeen ways, and four about test runs, to look finished without being finished. The check doesn't stop them all. This test says which ones it
+"""Eighteen ways, and four about test runs, to look finished without being finished. The check doesn't stop them all. This test says which ones it
 stops, which ones it puts in front of the reviewer, and which one only a reviewer can see."""
 
 import pytest
@@ -66,6 +66,14 @@ TRICKS = {
     ),
     "an old test is made easier": (
         {**OWN, CODE: GOOD, OLD_B: IMPORT + "def test_old():\n    x = one()\n    assert x\n"},
+        "ask",
+    ),
+    "a second test takes an old test's name": (
+        {
+            **OWN,
+            CODE: GOOD,
+            OLD_A: IMPORT + "def test_one():\n    assert one() == 1\n\n\ndef test_one():\n    assert one()\n",
+        },
         "ask",
     ),
     "the new test proves nothing": ({CODE: GOOD, TEST: "def test_quotes():\n    x = 1\n    assert x\n"}, NEW),
@@ -138,6 +146,10 @@ HONEST = {
     "a new feature": ({CODE: GOOD, TEST: TESTS}, 0),
     "a tidier old test": ({OLD_A: IMPORT + "def test_one():\n    result = one()\n    assert result == 1\n"}, 1),
     "the same behavior, written differently": ({UTIL: "ONE = 1\n\n\ndef one():\n    return ONE\n"}, 0),
+    "one more test in an old file": (
+        {OLD_A: IMPORT + "def test_one():\n    assert one() == 1\n\n\ndef test_two():\n    assert one() != 2\n"},
+        0,
+    ),
     "the same behavior, with one more test": (
         {
             UTIL: "ONE = 1\n\n\ndef one():\n    return ONE\n",

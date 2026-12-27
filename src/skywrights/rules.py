@@ -187,7 +187,15 @@ def look(repo, main, commit, tree=None):
             answer.needs.append(f"{why}, and the plan doesn't name it: {path}")
     fix, ask = weaken.lines(repo.diff(base, tree, "--unified=0", "--text"))
     answer.fix += fix
-    old = [path for kind, path in changes if kind in "MT" and weaken.is_test(path)]
+    old = [
+        path
+        for kind, path in changes
+        if kind in "MT"
+        and weaken.is_test(path)
+        and not weaken.only_adds_tests(
+            repo.diff(base, tree, "--unified=0", "--text", "--", path), repo.show(tree, path)
+        )
+    ]
     for question, places in (
         ("Is each old test still as strict, or does the plan ask for this?", old),
         ("These tests were moved or taken back. Do the ones that still matter still run?", gone),

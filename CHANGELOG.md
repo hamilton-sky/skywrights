@@ -31,6 +31,12 @@ Update the pin in your test workflow to `skywrights==1.2.0`. Nothing else change
   write its own status `skywrights` as "GitHub Actions".
 - "Still running" is no longer listed under "To fix" when another workflow failed.
 
+**Fewer questions**
+
+- "Is each old test still as strict?" is asked only when an old test may have changed: a line taken out or changed, a line
+  put into an old test (a skip, an early return), or a second test with an old test's name. New tests and imports added to
+  an old test file no longer ask it.
+
 **Plan approval**
 
 - The yes to a plan is a code owner's approving review on its last commit. On a pull request with only plans, the check reads
