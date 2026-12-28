@@ -648,3 +648,52 @@ def test_still_running_is_not_something_to_fix():
     word, said, _, rows = job.tests("me/it", "abc", RULES, GitHub("abc", runs=runs), ["agent/x.py"])
     assert word == FIX and not any("still running" in line for line in said)
     assert ("gvt.yml", "agent/x.py changed", "still running", rows[1][3]) == rows[1]
+
+
+def test_merge_user_is_the_default_and_an_unknown_word_needs_you():
+    assert job.merger({}) == ("user", "")
+    assert job.merger({"Merge": "Agent"}) == ("agent", "")
+    assert "isn't known" in job.merger({"Merge": "always"})[1]
+
+
+@pytest.mark.parametrize(
+    ("files", "draft", "merged"),
+    [({"src/a.py": "x = 1\n"}, False, True), ({"src/a.py": "x = 1\n"}, True, False), (PLAN, False, False)],
+)
+def test_the_job_merges_only_a_code_change_that_is_not_a_draft(project, files, draft, merged):
+    sha = project.commit("Work", files)
+    github = GitHub(sha)
+    pull = {"number": 5, "draft": draft, "head": {"sha": sha}}
+    assert job.merge(project.repo, "me/it", pull, github) == merged
+    sent = [(path, body, method) for path, body, method in github.sent if path.endswith("/merge")]
+    assert sent == ([("repos/me/it/pulls/5/merge", {"sha": sha, "merge_method": "merge"}, "PUT")] if merged else [])
+
+
+def test_a_refused_merge_changes_nothing(project):
+    sha = project.commit("Work", {"src/a.py": "x = 1\n"})
+
+    def refuse(path, send=None, method=None):
+        raise Problem("GitHub didn't answer: Head branch was modified")
+
+    assert job.merge(project.repo, "me/it", {"number": 5, "head": {"sha": sha}}, refuse) is False
+
+
+@pytest.mark.parametrize(
+    ("setting", "word", "mode", "tried"),
+    [
+        ("Merge: agent\n", PASS, "block", True),
+        ("", PASS, "block", False),
+        ("Merge: agent\n", PASS, "report", False),
+        ("Merge: agent\n", NEEDS, "block", False),
+        ("Merge: agent\n", FIX, "block", False),
+    ],
+)
+def test_only_a_pass_in_block_mode_with_merge_agent_is_merged(project, monkeypatch, setting, word, mode, tried):
+    project.on_main("mode", {"skywrights/commands.md": f"Test: x\nMode: {mode}\n{setting}"})
+    sha = project.commit("Work", {"src/a.py": "x = 1\n"})
+    merges = []
+    monkeypatch.setattr(job, "decide", lambda *a: (word, ["- Plan: none"], mode == "report"))
+    monkeypatch.setattr(job, "publish", lambda *a, **k: None)
+    monkeypatch.setattr(job, "merge", lambda *a: merges.append(a))
+    job._decide_one(str(project.folder), "me/it", {"number": 5, "head": {"sha": sha}})
+    assert bool(merges) == tried

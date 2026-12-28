@@ -32,7 +32,13 @@ def test_a_fresh_repo_gets_six_files_and_the_second_run_changes_nothing(project)
     assert "only you can do these" in said
     assert read(project, "CLAUDE.md") == "@AGENTS.md\n"
     commands = settings(read(project, "skywrights/commands.md"))
-    assert commands == {"Test": "pytest", "Test workflow": "ci.yml", "Reviewer": "claude", "Mode": "report"}
+    assert commands == {
+        "Test": "pytest",
+        "Test workflow": "ci.yml",
+        "Reviewer": "claude",
+        "Mode": "report",
+        "Merge": "user",
+    }
     job = read(project, ".github/workflows/skywrights.yml")
     assert 'workflows: ["Tests"]' in job
     assert f"skywrights=={__version__} check --decide" in job

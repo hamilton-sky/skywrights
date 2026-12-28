@@ -112,6 +112,14 @@ On a pull request with only plans, the check reads the rules and CODEOWNERS from
 says what: a note in report mode, "needs you" in block mode, also when GitHub's rules can't be read. It can't see who
 may bypass a rule, so step 3 stays yours.
 
+## 6. Who merges
+
+`Merge: user` (the default) means you merge. With `Merge: agent` in `skywrights/commands.md` on the main branch, the
+job merges a pull request itself after a pass in block mode. It never merges a plan, a draft, "fix it" or "needs you", and
+it merges only the commit that passed: if the head moved, GitHub refuses. `skywrights/` is protected, so an agent can't
+turn this on in its own change. The job's token needs **Contents: write**: in `skywrights.yml`, `contents: write`;
+for a judge, its App's Contents permission.
+
 ## When there is no new answer
 
 The answer comes when your tests end. If you change only the description or the target branch of a pull request, run the tests
