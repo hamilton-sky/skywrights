@@ -85,3 +85,10 @@ def test_words_with_several_places_show_all_of_them():
 def test_search_finds_nothing_for_what_the_book_does_not_cover():
     assert book.search("docker image size") == []
     assert book.search("the of and") == []
+
+
+def test_no_page_tells_an_agent_to_publish_from_its_repo():
+    for name, page in PAGES.items():
+        text = page["text"]
+        assert not re.search(r"(?i)/issues\b|open an issue|gh issue|post (it|them|the lesson)", text), name
+    assert "Never open an issue" in book.get("brain/retro:lessons")
