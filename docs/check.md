@@ -88,3 +88,9 @@ committed. It needs `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), `ANTH
 It is a new `claude` or `codex`, started in an empty folder. It gets the plan, the change as text and the changed repo as plain
 files. It gets no Git, no settings from the repo, and no way to change something. An answer that is missing or incomplete is never
 a pass. It is still an AI: it can miss a problem, and a change can try to talk it round.
+
+A bug that was already there before the change is reported as **pre-existing**. It is listed, but it doesn't block.
+
+Your own notes for the reviewer go in `skywrights/review.md`: what failure looks like in this repo, what matters most, what
+it can leave alone. They are read from the main branch, like `commands.md`, so a change can't bring its own. Where they and
+the book differ, the stricter one counts. Keep them under 4,000 letters: the rest is cut, and the comment says so.

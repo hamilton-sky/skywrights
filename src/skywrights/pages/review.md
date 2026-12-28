@@ -8,7 +8,7 @@ index done-when: done when > checking in a review; scope > staying inside; small
 index bugs: bug > finding one in a review; large change to review; concurrency; old page still open; stale data on a screen; double click; edge cases > looking for bugs in; empty result or list; null or missing value; race condition; two things at the same time
 index tests: conftest.py; expected answer copied into the code; fake or empty test; hard-coded answer; old test changed; skipped or disabled test; test > could never fail
 index extra-code: dead code; duplicate code; overengineering; unused code
-index report: blocker, major or minor; merge, does it block the; nitpick; nothing wrong found, saying so; severity of a problem
+index report: blocker, major or minor; old bug, already there before the change; pre-existing; merge, does it block the; nitpick; nothing wrong found, saying so; severity of a problem
 ---
 
 **Report only what you can point to in the code. Change nothing.**
@@ -42,6 +42,7 @@ For each one: the file and line, how to see it fail, and what to change.
 - **Blocker:** a bug, a security hole or lost data.
 - **Major:** has to be fixed before release. A "Done when" line that isn't met is at least major.
 - **Minor:** nice to fix. Doesn't block the merge.
+- **Pre-existing:** there before this change, which doesn't make it worse or reachable. Doesn't block.
 
 **Pass:** every line is met, and there's no blocker or major. **Fix it:** a line isn't met, or there's a blocker or major. **Needs you:** nothing is wrong, but you can't tell for at least one line.
 Finding nothing is a good answer. Say what you checked.

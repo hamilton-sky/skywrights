@@ -278,6 +278,9 @@ def decide(git, repo, pull, call=github, ask=review.ask):
     return answer.word, head + _lines(answer, found, asked) + evidence(sha, rows), report
 
 
+NOTES, NOTES_MOST = "skywrights/review.md", 4_000  # the owners' notes for the reviewer, from main
+
+
 def _review(git, main, pull, answer, said, reviewer, ask):
     """(word, what the reviewer said, why there is no whole answer)"""
     sha = pull["head"]["sha"]
@@ -293,8 +296,12 @@ def _review(git, main, pull, answer, said, reviewer, ask):
     diff += "".join(f"\n{path} changed too. It's too long to show here. Look in `code/{path}`." for path in locks)
     if len(diff) > review.MOST:
         return NEEDS, [], "the change is too big for one reviewer. Split it"
+    notes = git.show(main, NOTES) or ""
+    if len(notes) > NOTES_MOST:
+        notes = notes[:NOTES_MOST] + "\n(cut here: the rest is too long)"
+        answer.notes.append(f"{NOTES} is longer than {NOTES_MOST:,} letters. The reviewer got only the start")
     author = "\n\n".join([pull["title"], pull["body"] or "", git.git("log", "--format=%B", f"{main}..{sha}")])
-    raw, problem = ask(reviewer, review.prompt(answer, author, diff, said), git, sha)
+    raw, problem = ask(reviewer, review.prompt(answer, author, diff, said, notes), git, sha)
     if problem:
         return NEEDS, [], problem
     return review.read(raw, answer)
