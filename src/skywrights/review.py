@@ -36,13 +36,16 @@ SHAPE = {
     "properties": {
         "done_when": _list(number="integer", line="string", met=["yes", "no", "can't tell"], proof="string"),
         "questions": _list(number="integer", fine=["yes", "no", "can't tell"], why="string"),
-        "problems": _list(severity=["blocker", "major", "minor"], where="string", problem="string", fix="string"),
+        "problems": _list(
+            severity=["blocker", "major", "minor", "pre-existing"], where="string", problem="string", fix="string"
+        ),
     },
 }
 
 
-def prompt(answer, said, diff, tests):
-    """Everything the reviewer is told. What comes from the change is marked as data, with a word it can't guess."""
+def prompt(answer, said, diff, tests, notes=""):
+    """Everything the reviewer is told. What comes from the change is marked as data, with a word it can't guess.
+    notes are the owners' own notes for this repo, from main."""
     word = secrets.token_hex(4)
     parts = [
         "You review one finished change to a repo. You didn't write it. The files as they are after the change are in "
@@ -50,6 +53,11 @@ def prompt(answer, said, diff, tests):
         book.get("review"),
         book.get("review/security"),
     ]
+    if notes:
+        parts.append(
+            "The owners' notes for this repo, from its main branch. Follow them as well as the pages above; where they "
+            f"differ, the stricter one counts:\n<notes>\n{notes}\n</notes>"
+        )
     if answer.plan_text:
         parts.append(
             f"The approved plan. Its list under `Done when` has {len(section(answer.plan_text, 'done when'))} lines, "
@@ -105,7 +113,7 @@ def read(raw, answer):
             f"no good reason: {answer.ask[q['number'] - 1][0]} {q['why']}" for q in questions if q["fine"] != "yes"
         ]
         answers = [d["met"] for d in lines] + [q["fine"] for q in questions]
-        bad = "no" in answers or any(p["severity"] != "minor" for p in problems)
+        bad = "no" in answers or any(p["severity"] not in ("minor", "pre-existing") for p in problems)
         asked = [max(1, len(section(answer.plan_text, "done when"))), len(answer.ask)]
         complete = [sorted(entry["number"] for entry in part) for part in (lines, questions)]
     except (ValueError, KeyError, TypeError, AttributeError, IndexError):
