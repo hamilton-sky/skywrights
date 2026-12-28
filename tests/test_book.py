@@ -70,6 +70,11 @@ def test_get_helps_when_the_name_is_wrong():
         ("large feature", "agents/flows:feature"),
         ("stuck bug", "agents/flows:stuck"),
         ("old page still open", "plan:risks"),
+        ("change record", "brain/retro:record"),
+        ("did a fix work", "brain/retro:look-back"),
+        ("flow failure", "brain/retro:lessons"),
+        ("existing glossary", "brain:how"),
+        ("review against the ticket", "review:done-when"),
     ],
 )
 def test_search_finds_the_page_first(words, place):
@@ -85,3 +90,10 @@ def test_words_with_several_places_show_all_of_them():
 def test_search_finds_nothing_for_what_the_book_does_not_cover():
     assert book.search("docker image size") == []
     assert book.search("the of and") == []
+
+
+def test_no_page_tells_an_agent_to_publish_from_its_repo():
+    for name, page in PAGES.items():
+        text = page["text"]
+        assert not re.search(r"(?i)/issues\b|(?<!never )open an issue|gh issue|post (it|them|the lesson)", text), name
+    assert "Never open an issue" in book.get("brain/retro:lessons")

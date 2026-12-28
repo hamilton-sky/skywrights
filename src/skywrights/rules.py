@@ -1,6 +1,7 @@
 """The rules about files and the plan. Everything here is read from Git as text. Nothing of the change is run."""
 
 import json
+import math
 import posixpath
 import re
 from dataclasses import dataclass, field
@@ -10,8 +11,26 @@ from skywrights.book import BRAIN
 from skywrights.repo import COMMANDS, names, plain, settings
 
 PASS, FIX, NEEDS = "pass", "fix it", "needs you"
-EVALS = "skywrights/evals/"
-NOTES = (BRAIN + "/", EVALS)  # knowledge and measurements: no plan needed, the reviewer reads them
+RECORDS, EVALS = "skywrights/records/", "skywrights/evals/"  # change records. evals/ is their old place
+NOTES = (BRAIN + "/", RECORDS, EVALS)  # knowledge and measurements: no plan needed, the reviewer reads them
+WHOLE, NUMBER = "a whole number, 0 or more", "a number, 0 or more"
+# The optional fields of a change record. A value that is there must have its shape. null always fits.
+FIELDS = {
+    "base_commit": (
+        "a commit: 7 to 40 letters 0-9 and a-f",
+        lambda v: isinstance(v, str) and re.fullmatch(r"[0-9a-f]{7,40}", v),
+    ),
+    "skywrights": ("a version such as 1.3.0", lambda v: isinstance(v, str) and re.fullmatch(r"\d+\.\d+\.\d+\S*", v)),
+    "branch": ("text", lambda v: isinstance(v, str) and v.strip()),
+    "run": ("text", lambda v: isinstance(v, str) and v.strip()),
+    "runner": ("text", lambda v: isinstance(v, str) and v.strip()),
+    "pr": ("a whole number, 1 or more", lambda v: _whole(v) and v >= 1),
+    "turns": (WHOLE, lambda v: _whole(v) and v >= 0),
+    "rounds": (WHOLE, lambda v: _whole(v) and v >= 0),
+    "tokens": (WHOLE, lambda v: _whole(v) and v >= 0),
+    "minutes": (NUMBER, lambda v: _number(v) and v >= 0),
+    "cost": (NUMBER, lambda v: _number(v) and v >= 0),
+}
 PLAN = re.compile(r"(?m)^Plan:[ \t]*`?(skywrights/plans/[\w./-]+\.md)`?[ \t]*\r?$")
 ONLY_PLANS = re.compile(r"skywrights/plans/[\w./-]+\.md$")
 PARTS = ("goal", "done when", "files", "not included", "the way you chose", "the way i chose")
@@ -239,15 +258,8 @@ def _brain(repo, tree, changes, answer):
             if name and name not in every and not any(other.startswith(name.rstrip("/") + "/") for other in every):
                 answer.fix.append(f"{path} is about {name}, which isn't in the repo")
     for path, kind in changed.items():
-        if path.startswith(EVALS) and kind != "D":
-            try:
-                found = json.loads(repo.show(tree, path) or "")
-                if not path.endswith(".json") or not {"task", "date"} <= set(found):
-                    raise ValueError
-            except (ValueError, TypeError):
-                answer.fix.append(
-                    f"{path} isn't an eval file: JSON with `task` and `date`. `skywrights get brain/retro:eval`"
-                )
+        if path.startswith((RECORDS, EVALS)) and kind != "D":
+            answer.fix += record_problems(path, repo.show(tree, path))
     edited = [path for path, kind in changed.items() if path.startswith(BRAIN + "/raw/") and kind != "A"]
     for question, places in (
         (
@@ -301,3 +313,26 @@ def _guarded(path, protected):
     if path.startswith(NOTES):  # the reviewer reads every page instead
         return bool(ORDERS.intersection(parts)) or matches(path.rstrip("/"), protected)
     return bool(ORDERS.intersection(parts)) or matches(parts[0], OURS) or matches(path.rstrip("/"), protected)
+
+
+def record_problems(path, text):
+    """What is wrong with one change record. Old records with only `task` and `date` still fit."""
+    try:
+        found = json.loads(text or "")
+        if not path.endswith(".json") or not isinstance(found, dict) or not {"task", "date"} <= set(found):
+            raise ValueError
+    except (ValueError, TypeError):
+        return [f"{path} isn't a change record: JSON with `task` and `date`. `skywrights get brain/retro:record`"]
+    return [
+        f"{path}: `{name}` is {json.dumps(found[name])[:40]}, but it must be {what}, or null when nobody knows it"
+        for name, (what, fits) in FIELDS.items()
+        if found.get(name) is not None and not fits(found[name])
+    ]
+
+
+def _whole(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)

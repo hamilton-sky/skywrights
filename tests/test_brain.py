@@ -1,3 +1,5 @@
+import pytest
+
 from skywrights import book
 from skywrights.rules import FIX, PASS, look
 
@@ -83,4 +85,95 @@ def test_an_eval_file_needs_no_plan_but_must_be_json_with_a_task_and_a_date(proj
     found = answer(project, {"skywrights/evals/2026-12-24-export.json": good, "src/util.py": "x = 2\n"})
     assert (found.word, found.fix, found.needs) == (PASS, [], [])
     found = answer(project, {"skywrights/evals/2026-12-25-bad.json": '{"task": "x"'})
-    assert any("isn't an eval file" in item for item in found.fix)
+    assert any("isn't a change record" in item for item in found.fix)
+
+
+RECORD = {
+    "task": "settings-screen",
+    "date": "2026-12-28",
+    "base_commit": "a1b2c3d",
+    "skywrights": "1.3.0",
+    "branch": "ai/settings-screen",
+    "pr": 12,
+    "run": "https://github.com/me/it/actions/runs/123",
+    "runner": "ai-teammate",
+    "minutes": 31.5,
+    "tokens": 640000,
+    "cost": 2.1,
+    "turns": 24,
+    "rounds": 1,
+    "book": ["plan"],
+}
+
+
+def test_a_change_record_with_every_field_or_with_nulls_passes(project):
+    import json
+
+    unknown = dict.fromkeys(RECORD, None) | {"task": "x", "date": "2026-12-28"}
+    files = {
+        "skywrights/records/2026-12-28-settings-screen.json": json.dumps(RECORD),
+        "skywrights/records/2026-12-28-x.json": json.dumps(unknown),
+        "skywrights/evals/2026-12-24-old.json": '{"task": "old", "date": "2026-12-24", "sent_back": 2}',
+    }
+    found = answer(project, files)
+    assert (found.word, found.fix, found.needs) == (PASS, [], [])
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "said"),
+    [
+        ("base_commit", "main", "a commit"),
+        ("base_commit", "A1B2C3D", "a commit"),
+        ("skywrights", "latest", "a version"),
+        ("pr", "12", "a whole number, 1 or more"),
+        ("pr", 0, "a whole number, 1 or more"),
+        ("tokens", -1, "a whole number, 0 or more"),
+        ("turns", 2.5, "a whole number, 0 or more"),
+        ("rounds", -1, "a whole number, 0 or more"),
+        ("cost", True, "a number, 0 or more"),
+        ("minutes", "31", "a number, 0 or more"),
+        ("branch", "", "text"),
+    ],
+)
+def test_a_malformed_field_gets_a_clear_message(project, field, value, said):
+    import json
+
+    path = "skywrights/records/2026-12-28-bad.json"
+    found = answer(project, {path: json.dumps(RECORD | {field: value})})
+    assert found.word == FIX
+    [item] = found.fix
+    assert item.startswith(f"{path}: `{field}` is {json.dumps(value)}, but it must be {said}")
+    assert item.endswith("or null when nobody knows it")
+
+
+def test_a_record_that_is_not_an_object_is_to_fix(project):
+    found = answer(project, {"skywrights/records/2026-12-28-list.json": '["task", "date"]'})
+    assert any("isn't a change record" in item for item in found.fix)
+
+
+def test_record_writes_what_a_program_knows_and_null_for_the_rest(project):
+    import datetime
+    import json
+
+    from skywrights import __version__
+    from skywrights.cli import record
+    from skywrights.repo import Problem
+
+    base = project.git("rev-parse", "main")
+    project.commit("work", {"src/util.py": "x = 2\n"})
+    day = datetime.date(2026, 12, 28)
+    path = record("settings-screen", project.repo, day, env={})
+    found = json.loads((project.folder / path).read_text())
+    assert path == "skywrights/records/2026-12-28-settings-screen.json"
+    assert (found["base_commit"], found["skywrights"], found["branch"]) == (base, __version__, "work")
+    assert (
+        found["run"] is found["pr"] is found["tokens"] is found["cost"] is found["minutes"] is found["rounds"] is None
+    )
+    assert answer(project, {}).fix == []
+    with pytest.raises(Problem, match="already there"):
+        record("settings-screen", project.repo, day, env={})
+    with pytest.raises(Problem, match="only letters"):
+        record("../x", project.repo, day, env={})
+    job = {"GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "me/it", "GITHUB_RUN_ID": "9"}
+    found = json.loads((project.folder / record("other", project.repo, day, env=job)).read_text())
+    assert found["run"] == "https://github.com/me/it/actions/runs/9"

@@ -1,6 +1,10 @@
-"""The five commands."""
+"""The six commands."""
 
 import argparse
+import datetime
+import json
+import os
+import re
 import sys
 
 from skywrights import __version__, book, compare, review
@@ -9,7 +13,7 @@ from skywrights.decide import main as decide
 from skywrights.init import init
 from skywrights.repo import COMMANDS, Problem, Repo, settings
 from skywrights.review import some
-from skywrights.rules import FIX, NEEDS, PASS, look
+from skywrights.rules import FIX, NEEDS, PASS, RECORDS, look
 
 CODES = {PASS: 0, FIX: 1, NEEDS: 2}
 CHECK = "compare your change with the plan and the rules"
@@ -58,6 +62,31 @@ def _local_review(repo, main, answer, ask):
     return CODES[word]
 
 
+def record(name, repo=None, today=None, env=os.environ):
+    """Writes the change record with what a program knows. The agent and its runner fill in the rest, or leave null."""
+    if not re.fullmatch(r"[\w-]+", name):
+        raise Problem("the name of a record can have only letters, digits, - and _")
+    repo = repo or Repo()
+    day = (today or datetime.date.today()).isoformat()
+    path = f"{RECORDS}{day}-{name}.json"
+    if (repo.root / path).exists():
+        raise Problem(f"{path} is already there. One record for each change")
+    try:
+        base = repo.git("merge-base", repo.main(), "HEAD", check=False).strip() or None
+    except Problem:
+        base = None
+    branch = env.get("GITHUB_HEAD_REF") or repo.git("branch", "--show-current", check=False).strip()
+    branch = branch or env.get("GITHUB_REF_NAME") or None
+    where = [env.get(name) for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")]
+    found = {"task": name, "date": day, "plan": None, "base_commit": base, "skywrights": __version__}
+    found |= {"branch": branch, "pr": None, "run": "{}/{}/actions/runs/{}".format(*where) if all(where) else None}
+    found |= dict.fromkeys(("runner", "minutes", "tokens", "cost", "turns", "rounds", "book", "brain", "lessons"))
+    (repo.root / RECORDS).mkdir(parents=True, exist_ok=True)
+    (repo.root / path).write_text(json.dumps(found, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {path}. Fill in plan, book, brain and lessons. `skywrights get brain/retro:record`")
+    return path
+
+
 def search(words):
     found = book.search(" ".join(words), root=book.top())
     for place, why in found:
@@ -75,6 +104,8 @@ def parse(argv):
     command.add_argument("--full", action="store_true", help="with every section")
     command = commands.add_parser("get", help="one page, or one section of it as PAGE:SECTION")
     command.add_argument("name")
+    command = commands.add_parser("record", help="write this change's record: date, commit, branch and version")
+    command.add_argument("name", help="the plan's name, or a short name for a small fix")
     command = commands.add_parser("search", help="where the book says something about these words")
     command.add_argument("words", nargs="+")
     command = commands.add_parser(
@@ -96,6 +127,8 @@ def main(argv=None):
             print(book.contents(asked.full))
         elif asked.command == "get":
             print(book.get(asked.name))
+        elif asked.command == "record":
+            record(asked.name)
         elif asked.command == "search":
             search(asked.words)
         elif asked.decide:
