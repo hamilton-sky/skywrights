@@ -15,6 +15,8 @@ No new version number yet. Old files in `skywrights/evals/` still pass.
 - `brain`: a repo that already keeps decisions or terms elsewhere links to them from `index.md`.
 - `review`: a change without a plan is asked whether it needed one (then "needs you"). With the request at hand, the
   reviewer splits it into "Done when" lines first.
+- `review`: a bug that was already there before the change is `pre-existing`. It is listed but doesn't block.
+- `skywrights/review.md` on main: the owners' own notes for the reviewer, up to 4,000 letters. docs/check.md, "The reviewer".
 
 ## 1.3.0
 

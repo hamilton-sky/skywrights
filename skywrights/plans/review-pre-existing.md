@@ -11,8 +11,8 @@ the reviewer short notes of their own in `skywrights/review.md`, read from main.
    `pre-existing` gives pass, with the problem in the notes as `pre-existing: WHERE: ...`. A test in
    `tests/test_decide.py` shows it (committed red first).
 2. Still works: one `major` or `blocker` next to a `pre-existing` problem still gives fix it (test).
-3. `uv run skywrights get review:report` explains `pre-existing`: already in the code before this change, and the change
-   doesn't make it worse or reachable. If the change makes it reachable, it's the change's bug, rated as such.
+3. `uv run skywrights get review:report` explains `pre-existing`: already in the code before this change, which doesn't
+   make it worse or reachable, so a bug the change makes reachable is rated as the change's own.
 4. With `skywrights/review.md` on main, the reviewer's prompt contains it after the book pages and before the change,
    marked as the owners' notes for this repo. A test shows it.
 5. A `skywrights/review.md` that exists only in the change, not on main, is not in the prompt (test). The notes come from
