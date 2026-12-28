@@ -8,8 +8,8 @@ No new version number yet. Old files in `skywrights/evals/` still pass.
   an issue or post anything from its repo. A failure of the flow changes the instruction or the check that failed, not a
   brain page.
 - Change records replace eval files: `skywrights record NAME` writes `skywrights/records/DATE-NAME.json` with the date,
-  base commit, branch, version and run. A runner such as AI Teammate adds `runner`, `minutes`, `tokens`, `cost` and
-  `turns`. The check gives a clear message for a field with the wrong shape. Unknown stays null.
+  base commit, branch, version and run. A runner such as AI Teammate adds `runner`, `minutes`, `tokens`, `cost`,
+  `turns` and `rounds` (how often `skywrights check` sent the work back). The check gives a clear message for a field with the wrong shape. Unknown stays null.
 - `brain/retro:look-back`: an agent reads the records since the last look back, proposes fixes only for causes seen twice
   or one serious failure, at most seven, and checks whether earlier fixes worked.
 - `brain`: a repo that already keeps decisions or terms elsewhere links to them from `index.md`.

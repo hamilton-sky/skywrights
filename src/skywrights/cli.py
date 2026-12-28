@@ -80,7 +80,7 @@ def record(name, repo=None, today=None, env=os.environ):
     where = [env.get(name) for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")]
     found = {"task": name, "date": day, "plan": None, "base_commit": base, "skywrights": __version__}
     found |= {"branch": branch, "pr": None, "run": "{}/{}/actions/runs/{}".format(*where) if all(where) else None}
-    found |= dict.fromkeys(("runner", "minutes", "tokens", "cost", "turns", "book", "brain", "lessons"))
+    found |= dict.fromkeys(("runner", "minutes", "tokens", "cost", "turns", "rounds", "book", "brain", "lessons"))
     (repo.root / RECORDS).mkdir(parents=True, exist_ok=True)
     (repo.root / path).write_text(json.dumps(found, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {path}. Fill in plan, book, brain and lessons. `skywrights get brain/retro:record`")

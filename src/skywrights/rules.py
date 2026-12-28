@@ -26,6 +26,7 @@ FIELDS = {
     "runner": ("text", lambda v: isinstance(v, str) and v.strip()),
     "pr": ("a whole number, 1 or more", lambda v: _whole(v) and v >= 1),
     "turns": (WHOLE, lambda v: _whole(v) and v >= 0),
+    "rounds": (WHOLE, lambda v: _whole(v) and v >= 0),
     "tokens": (WHOLE, lambda v: _whole(v) and v >= 0),
     "minutes": (NUMBER, lambda v: _number(v) and v >= 0),
     "cost": (NUMBER, lambda v: _number(v) and v >= 0),

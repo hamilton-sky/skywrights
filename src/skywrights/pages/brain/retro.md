@@ -37,7 +37,7 @@ Fill in only what needs your judgement:
 ```
 
 - `book` and `brain`: the pages you opened. `lessons`: the pages you wrote or changed.
-- `runner`, `minutes`, `tokens`, `cost`, `turns`: only a program that started you, such as AI Teammate, fills these in, from what the agent reported. Never estimate them. Without such a runner they stay `null`.
+- `runner`, `minutes`, `tokens`, `cost`, `turns`, `rounds` (how often `skywrights check` sent the work back before the push): only a program that started you, such as AI Teammate, fills these in, from what it saw. Never estimate them. Without such a runner they stay `null`.
 - `pr`: the number, when you know it. Otherwise the branch leads to it.
 - The judge's answer, the comments and the merge are on the pull request, not in the file.
 

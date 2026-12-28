@@ -101,6 +101,7 @@ RECORD = {
     "tokens": 640000,
     "cost": 2.1,
     "turns": 24,
+    "rounds": 1,
     "book": ["plan"],
 }
 
@@ -128,6 +129,7 @@ def test_a_change_record_with_every_field_or_with_nulls_passes(project):
         ("pr", 0, "a whole number, 1 or more"),
         ("tokens", -1, "a whole number, 0 or more"),
         ("turns", 2.5, "a whole number, 0 or more"),
+        ("rounds", -1, "a whole number, 0 or more"),
         ("cost", True, "a number, 0 or more"),
         ("minutes", "31", "a number, 0 or more"),
         ("branch", "", "text"),
@@ -164,7 +166,9 @@ def test_record_writes_what_a_program_knows_and_null_for_the_rest(project):
     found = json.loads((project.folder / path).read_text())
     assert path == "skywrights/records/2026-12-28-settings-screen.json"
     assert (found["base_commit"], found["skywrights"], found["branch"]) == (base, __version__, "work")
-    assert found["run"] is found["pr"] is found["tokens"] is found["cost"] is found["minutes"] is None
+    assert (
+        found["run"] is found["pr"] is found["tokens"] is found["cost"] is found["minutes"] is found["rounds"] is None
+    )
     assert answer(project, {}).fix == []
     with pytest.raises(Problem, match="already there"):
         record("settings-screen", project.repo, day, env={})
