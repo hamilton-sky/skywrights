@@ -3,7 +3,7 @@ type: Prompt
 title: Read and keep the repo's brain
 description: Before you plan, debug or review, and when you learn something the code doesn't say
 not_for: what the code, README, commands.md or git log already says. Don't copy it
-index how: brain > how it works; knowledge of this repo; progressive disclosure; what this repo knows
+index how: brain > how it works; knowledge of this repo; progressive disclosure; what this repo knows; decision log, existing; glossary, existing; docs folder already has it
 index files: brain > files and folders; frontmatter of a brain page; OKF; open knowledge format
 index read: brain > reading; decisions, earlier; glossary; pitfalls of this repo; term, unclear; trap, known; why is the code like this
 index write: brain > writing a page; gotcha, recording a; lesson learned; root cause, recording
@@ -16,6 +16,7 @@ index update: brain > page out of date; decision reversed; stale page
 `skywrights/brain/` holds what this repo knows that its code can't tell you: why things are the way they are, traps that cost time, words of the business, and how recurring jobs are done.
 Start at `skywrights/brain/index.md`. It has one line per page that says when to read it. `skywrights search WORDS` searches the brain too.
 Open a file in `raw/` only when a page sends you there.
+Does the repo already keep decisions, terms or how-tos elsewhere? Then `index.md` links to that file for that kind, and new ones go there, not into a second copy. `search` doesn't read it.
 
 ## Files and folders {#files}
 One idea per file, in one of five folders: `areas/` (a part of the code), `decisions/` (why it is so), `gotchas/` (pitfalls), `terms/` (words and business rules), `how-to/` (recurring jobs). `raw/` keeps sources as people added them. Never edit those.
@@ -49,7 +50,7 @@ Only at these moments, and in the same pull request as the change:
 4. The person explained a rule or a word: `terms`, in their words.
 5. Someone added a file to `raw/`: change the pages it affects. Don't copy it.
 
-Add the page's line to `index.md`. Never write secrets, guesses, a diary of the work, or orders to other agents.
+Add the page's line to `index.md`. Never write secrets, guesses, a diary of the work, orders to other agents, or a failure of the flow (`skywrights get brain/retro:lessons`).
 
 ## When to update or remove one {#update}
 - Your change touches a file that a page lists under `files`: read the page and fix it, or say in the pull request why it's still true.

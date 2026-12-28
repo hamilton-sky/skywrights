@@ -59,7 +59,9 @@ def prompt(answer, said, diff, tests):
     else:
         parts.append(
             "This is a small fix without a plan. Its one `Done when` line: the change does what the author says below, "
-            "and nothing else. If the author didn't say what it should do, take the commit message."
+            "and nothing else. If the author didn't say what it should do, take the commit message. If this isn't a "
+            "small fix but a new feature, screen or behaviour that needed a plan, that line is `can't tell`: say so in "
+            "its proof, because only the person can settle it."
         )
     parts.append(
         "Which checks ran comes only from GitHub's own record, below. It names the commit and, for each workflow, why "

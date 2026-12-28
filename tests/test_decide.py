@@ -697,3 +697,10 @@ def test_only_a_pass_in_block_mode_with_merge_agent_is_merged(project, monkeypat
     monkeypatch.setattr(job, "merge", lambda *a: merges.append(a))
     job._decide_one(str(project.folder), "me/it", {"number": 5, "head": {"sha": sha}})
     assert bool(merges) == tried
+
+
+def test_a_change_without_a_plan_is_asked_whether_it_needed_one():
+    text = review.prompt(Answer(), "title", "diff", "the tests passed")
+    assert "needed a plan, that line is `can't tell`" in text
+    plan = "**Done when:**\n1. a\n\n**Files:**\n- c\n"
+    assert "needed a plan" not in review.prompt(Answer(plan_text=plan), "title", "diff", "the tests passed")

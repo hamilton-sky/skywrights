@@ -1,5 +1,21 @@
 # Changes
 
+## Unreleased
+
+No new version number yet. Old files in `skywrights/evals/` still pass.
+
+- `brain/retro`: a lesson for every repo is a proposal for the person, in general words. No page tells an agent to open
+  an issue or post anything from its repo. A failure of the flow changes the instruction or the check that failed, not a
+  brain page.
+- Change records replace eval files: `skywrights record NAME` writes `skywrights/records/DATE-NAME.json` with the date,
+  base commit, branch, version and run. A runner such as AI Teammate adds `runner`, `minutes`, `tokens`, `cost` and
+  `turns`. The check gives a clear message for a field with the wrong shape. Unknown stays null.
+- `brain/retro:look-back`: an agent reads the records since the last look back, proposes fixes only for causes seen twice
+  or one serious failure, at most seven, and checks whether earlier fixes worked.
+- `brain`: a repo that already keeps decisions or terms elsewhere links to them from `index.md`.
+- `review`: a change without a plan is asked whether it needed one (then "needs you"). With the request at hand, the
+  reviewer splits it into "Done when" lines first.
+
 ## 1.3.0
 
 Update the pin to `skywrights==1.3.0`. Nothing changes unless you add `Merge: agent`.
