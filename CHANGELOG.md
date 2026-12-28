@@ -1,8 +1,9 @@
 # Changes
 
-## Unreleased
+## 1.4.0
 
-No new version number yet. Old files in `skywrights/evals/` still pass.
+Update the pin to `skywrights==1.4.0`. Old files in `skywrights/evals/` still pass, and no setting changes. Agents now
+write change records with `skywrights record NAME`.
 
 - `brain/retro`: a lesson for every repo is a proposal for the person, in general words. No page tells an agent to open
   an issue or post anything from its repo. A failure of the flow changes the instruction or the check that failed, not a
